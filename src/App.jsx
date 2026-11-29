@@ -1310,7 +1310,7 @@ function GuestView({ onExit }) {
       </header>
       {<div style={{ padding: "10px 14px", background: C.bg, borderBottom: `1px solid ${C.border}` }}><LinkBar links={links || {}} /></div>}
       <div style={{ display: "flex", background: C.card, borderBottom: `1px solid ${C.border}` }}>
-        {[["chal", "✍️ 작도 챌린지"], ["book", "📅 자습실 안내"]].map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ flex: 1, padding: "13px 2px", border: "none", background: "none", cursor: "pointer", fontWeight: tab === k ? 800 : 400, fontSize: 13, color: tab === k ? C.blue : C.light, borderBottom: `2.5px solid ${tab === k ? C.blue : "transparent"}` }}>{l}</button>)}
+        {[["chal", "✍️ 작도 챌린지"], ["book", "📅 자습실 예약"]].map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ flex: 1, padding: "13px 2px", border: "none", background: "none", cursor: "pointer", fontWeight: tab === k ? 800 : 400, fontSize: 13, color: tab === k ? C.blue : C.light, borderBottom: `2.5px solid ${tab === k ? C.blue : "transparent"}` }}>{l}</button>)}
       </div>
       <div style={{ maxWidth: wide ? 1000 : 480, margin: "0 auto", padding: 16 }}>
         <div style={{ fontSize: 11, color: C.mid, background: "#EEF3FF", borderRadius: 10, padding: "8px 12px", marginBottom: 12, textAlign: "center" }}>👀 구경만 할 수 있는 화면이에요. 예약·인증은 <b>입장</b> 후 가능해요.</div>
@@ -2428,7 +2428,7 @@ export default function App() {
 
       <div style={{ background: C.card, borderBottom: `1px solid ${C.border}`, position: "sticky", top: (notice ? 38 : 0) + 54, zIndex: 99 }}>
         <div style={{ display: "flex" }}>
-          {(role === "chal" ? [["chal", "✍️ 작도 챌린지"]] : [["chal", "✍️ 작도"], ["book", "📅 예약"], ["mine", "🗒 내 예약"], ...(admin || cfg.showRanking ? [["rank", "🏆 랭킹"]] : []), ["admin", admin ? "⚙️ 관리" : "🔒 관리"]]).map(([k, l]) => (
+          {(role === "chal" ? [["chal", "✍️ 작도 챌린지"]] : [["chal", "✍️ 작도 챌린지"], ["book", "📅 자습실 예약"], ["mine", "🗒 내 예약"], ...(admin || cfg.showRanking ? [["rank", "🏆 랭킹"]] : []), ["admin", admin ? "⚙️ 관리" : "🔒 관리"]]).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} style={{ flex: 1, padding: "13px 2px", border: "none", background: "none", cursor: "pointer", fontWeight: tab === k ? 800 : 400, fontSize: 12, color: tab === k ? C.blue : C.light, borderBottom: `2.5px solid ${tab === k ? C.blue : "transparent"}` }}>{l}</button>
           ))}
         </div>
