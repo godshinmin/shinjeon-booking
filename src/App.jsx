@@ -759,7 +759,7 @@ function RankingTab({ since }) {
   useEffect(() => { setRows(null); load(); const t = setInterval(() => { if (document.visibilityState !== "hidden") load(); }, 60000); return () => clearInterval(t); }, [load]);
 
   const medal = r => r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : `${r}등`;
-  const top = rows ? rows.filter(p => p.rank <= 5).slice(0, 10) : [];
+  const top = rows || [];
   const max = top.length ? top[0].minutes : 1;
   const q = normName(me);
   const mine = q && rows ? rows.filter(p => p.name === q) : [];
