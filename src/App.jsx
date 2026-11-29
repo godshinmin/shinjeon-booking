@@ -766,7 +766,7 @@ function RankingTab({ since }) {
 
   return (
     <div>
-      <div style={{ fontSize: 17, fontWeight: 900, color: C.navy, marginBottom: 4 }}>🏆 공부왕 랭킹</div>
+      <div style={{ fontSize: 17, fontWeight: 900, color: C.navy, marginBottom: 4 }}>🏆 자습실 랭킹</div>
       <div style={{ fontSize: 11, color: C.light, marginBottom: 12 }}>예약해서 이용을 마친 시간 기준이에요 (출석 체크가 아니라 예약 기준){since && ` · ${fmt(since)}부터 집계`}</div>
       <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
         {[["week", "이번 주"], ["month", "이번 달"], ["all", "전체"]].map(([k, l]) => (
@@ -1429,7 +1429,7 @@ function EntryRank() {
       </>)}
       {d.study_show !== false && <div style={box}>
         <div style={{ color: "#fff", fontSize: 14, fontWeight: 800 }}>📚 이번 주 자습실 이용 TOP 5</div>
-        <div style={{ color: "#a0b0cc", fontSize: 11, margin: "3px 0 10px" }}>{fmt(d.week_start)} ~ {fmt(d.week_end)} · 이용을 마친 시간 · 🏆 공부왕 랭킹과 같은 기준</div>
+        <div style={{ color: "#a0b0cc", fontSize: 11, margin: "3px 0 10px" }}>{fmt(d.week_start)} ~ {fmt(d.week_end)} · 이용을 마친 시간 · 🏆 자습실 랭킹과 같은 기준</div>
         {study.length === 0 && <div style={{ color: "#a0b0cc", fontSize: 12, padding: "6px 0 8px" }}>이번 주 첫 번째 주인공이 되어보세요! 💪</div>}
         {study.map(p => line(p.name, p.rank, p.name, fmtDur(p.minutes)))}
       </div>}
@@ -1793,7 +1793,7 @@ function RoomSettings({ cfg, onChange, sync, onRetry }) {
 
       <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 12, background: C.bg, borderRadius: 12, padding: 12 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: C.navy }}>🏆 공부왕 랭킹 공개</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: C.navy }}>🏆 자습실 랭킹 공개</div>
           <div style={{ fontSize: 11, color: C.light, marginTop: 2 }}>{cfg.showRanking ? "학생 화면에 랭킹 탭이 보여요" : "학생에게는 숨김 (관리자만 확인)"}</div>
         </div>
         <Toggle on={cfg.showRanking} color={C.accent} onChange={on => onChange(c => ({ ...c, showRanking: on }))} />
@@ -2428,7 +2428,7 @@ export default function App() {
 
       <div style={{ background: C.card, borderBottom: `1px solid ${C.border}`, position: "sticky", top: (notice ? 38 : 0) + 54, zIndex: 99 }}>
         <div style={{ display: "flex" }}>
-          {(role === "chal" ? [["chal", "✍️ 작도 챌린지"]] : [["chal", "✍️ 작도 챌린지"], ["book", "📅 자습실 예약"], ["mine", "🗒 내 예약"], ...(admin || cfg.showRanking ? [["rank", "🏆 랭킹"]] : []), ["admin", admin ? "⚙️ 관리" : "🔒 관리"]]).map(([k, l]) => (
+          {(role === "chal" ? [["chal", "✍️ 작도 챌린지"]] : [["chal", "✍️ 작도 챌린지"], ["book", "📅 자습실 예약"], ["mine", "🗒 내 예약"], ...(admin || cfg.showRanking ? [["rank", "🏆 자습실 랭킹"]] : []), ["admin", admin ? "⚙️ 관리" : "🔒 관리"]]).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} style={{ flex: 1, padding: "13px 2px", border: "none", background: "none", cursor: "pointer", fontWeight: tab === k ? 800 : 400, fontSize: 12, color: tab === k ? C.blue : C.light, borderBottom: `2.5px solid ${tab === k ? C.blue : "transparent"}` }}>{l}</button>
           ))}
         </div>
