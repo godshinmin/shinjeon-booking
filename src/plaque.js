@@ -88,3 +88,45 @@ export function streakInfo(days, today) {
   for (const T of STREAK_TIERS) for (const r of runs) if (r.length >= T) { const d = r[T - 1]; if (!got[T] || d < got[T]) got[T] = d; }
   return { cur, best, got, total: ds.length, numDay, dayNum };
 }
+
+// ── 순위상 (주간 작도왕 · 자습실 공부왕): 1위 금 · 2위 은 · 3위 동 ──
+const RANK_STYLE = {
+  1: { prop: "rank_gold", g: ["#FFE9A6", "#F2C94C", "#C99A2E"], glow: "255,214,102" },
+  2: { prop: "rank_silver", g: ["#FFFFFF", "#D5D9E0", "#9AA3B2"], glow: "210,220,240" },
+  3: { prop: "rank_bronze", g: ["#FFD9B0", "#E0A872", "#A9692F"], glow: "230,160,100" },
+};
+export async function renderRankPlaque({ title, rank, joint, statLabel, statValue, name, period, note, format = "feed", demo = false }) {
+  const W = 1080, H = format === "story" ? 1920 : 1350, st = RANK_STYLE[rank] || RANK_STYLE[3];
+  try { await Promise.all([document.fonts.load(`40px SeoulNamsanM`), document.fonts.load(`40px 'Noto Sans KR'`)]); } catch { /* 기본 글꼴 */ }
+  const [bg, prop] = await Promise.all([asset(`/plaque/${format === "story" ? "story_bg" : "feed_bg"}.webp`), asset(`/plaque/${st.prop}.webp`)]);
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d"); ctx.drawImage(bg, 0, 0, W, H); ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  const L = format === "story"
+    ? { titleY: 440, titleS: 72, propTop: 480, propH: 440, rankY: 1160, rankS: 250, statY: 1255, statS: 62, nameY: 1385, nameS: 108, perY: 1465, perS: 40, noteY: 1515, cheerY: 1575 }
+    : { titleY: 345, titleS: 62, propTop: 375, propH: 400, rankY: 950, rankS: 205, statY: 1030, statS: 54, nameY: 1128, nameS: 92, perY: 1186, perS: 34, noteY: 1226, cheerY: 1268 };
+  ctx.font = `${L.titleS}px ${FONT}`; bold(ctx, title, W / 2, L.titleY, "#FAF6E9", L.titleS, 0.03);
+  const ph = L.propH, pw = Math.round(prop.width * (ph / prop.height)), px = (W - pw) / 2;
+  const glow = ctx.createRadialGradient(W / 2, L.propTop + ph / 2, 20, W / 2, L.propTop + ph / 2, ph * 0.85);
+  glow.addColorStop(0, `rgba(${st.glow},0.30)`); glow.addColorStop(1, `rgba(${st.glow},0)`);
+  ctx.fillStyle = glow; ctx.fillRect(0, L.propTop - 100, W, ph + 200);
+  ctx.save(); // 메달 리본 윗부분이 잘려 있어서 부드럽게 사라지게 해요
+  const off = document.createElement("canvas"); off.width = pw; off.height = ph; const oc = off.getContext("2d");
+  oc.drawImage(prop, 0, 0, pw, ph); oc.globalCompositeOperation = "destination-in";
+  const mk = oc.createLinearGradient(0, 0, 0, ph * 0.16); mk.addColorStop(0, "rgba(0,0,0,0)"); mk.addColorStop(1, "rgba(0,0,0,1)");
+  oc.fillStyle = mk; oc.fillRect(0, 0, pw, ph * 0.16); oc.fillRect(0, ph * 0.16, pw, ph);
+  ctx.drawImage(off, px, L.propTop); ctx.restore();
+  // 순위 (가장 크게)
+  const txt = joint ? `공동 ${rank}위` : `${rank}위`;
+  const rs = joint ? Math.round(L.rankS * 0.82) : L.rankS;
+  const g = ctx.createLinearGradient(0, L.rankY - rs, 0, L.rankY); g.addColorStop(0, st.g[0]); g.addColorStop(0.5, st.g[1]); g.addColorStop(1, st.g[2]);
+  ctx.shadowColor = `rgba(${st.glow},0.5)`; ctx.shadowBlur = 34; ctx.font = `${rs}px ${FONT}`; bold(ctx, txt, W / 2, L.rankY, g, rs, 0.035); ctx.shadowBlur = 0;
+  const stat = `${statLabel} ${statValue}`; const ss = fit(ctx, stat, L.statS, 900); ctx.font = `${ss}px ${FONT}`; bold(ctx, stat, W / 2, L.statY, "#FAF6E9", ss, 0.03);
+  const nameS = fit(ctx, name, L.nameS, 880); ctx.font = `${nameS}px ${FONT}`; bold(ctx, name, W / 2, L.nameY, "#FFFFFF", nameS, 0.03);
+  ctx.strokeStyle = "rgba(212,175,55,0.7)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W / 2 - 150, L.nameY + 24); ctx.lineTo(W / 2 + 150, L.nameY + 24); ctx.stroke();
+  ctx.font = `${L.perS}px ${FONT}`; ctx.fillStyle = "#C9D6F5"; ctx.fillText(period, W / 2, L.perY + 22);
+  if (note) { ctx.font = `${Math.round(L.perS * 0.82)}px ${FONT}`; ctx.fillStyle = "#F5B66B"; ctx.fillText(note, W / 2, L.noteY + 22); }
+  ctx.font = `${Math.round(L.perS * 0.95)}px ${FONT}`; ctx.fillStyle = "#E7C65A"; ctx.fillText("하루 한 장, 합격에 한 걸음", W / 2, L.cheerY + 22);
+  if (demo) { ctx.save(); ctx.fillStyle = "rgba(220,38,38,0.92)"; ctx.fillRect(0, 0, 330, 70); ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.font = `34px ${FONT}`; ctx.fillText("디자인 예시 · 실제 기록 아님", 18, 46); ctx.restore(); }
+  return cv;
+}
+export const rankFileName = ({ title, rank, joint, date, format }) => `${String(title).replace(/\s/g, "")}_${joint ? "공동" : ""}${rank}위_${String(date).replace(/-/g, "")}_${format === "story" ? "스토리" : "피드"}.png`;

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { renderStreakPlaque, canvasToBlob, plaqueFileName, streakInfo, STREAK_TIERS } from "./plaque.js";
+import { renderStreakPlaque, renderRankPlaque, rankFileName, canvasToBlob, plaqueFileName, streakInfo, STREAK_TIERS } from "./plaque.js";
 
 // ═════════════════════════════════════════════
 //  서버(Supabase) 연결
@@ -739,6 +739,7 @@ function CancelSheet({ bookings, studios, onClose, onCancelOne, onDone }) {
 }
 
 function RankingTab({ since }) {
+  const [plq, setPlq] = useState(null);
   const [period, setPeriod] = useState("week");
   const [rows, setRows] = useState(null);
   const [fail, setFail] = useState(false);
@@ -764,6 +765,8 @@ function RankingTab({ since }) {
   const max = top.length ? top[0].minutes : 1;
   const q = normName(me);
   const mine = q && rows ? rows.filter(p => p.name === q) : [];
+  const periodLabel = period === "week" ? `이번 주 ${fmt(weekStart())} ~ ${fmt(addDays(weekStart(), 6))}` : period === "month" ? `이번 달 ${fmt(monthStart())} ~ ${fmt(today())}` : `전체 ${since ? fmt(since) : ""} ~ ${fmt(today())}`;
+  const openPlq = p => setPlq({ name: p.name, spec: { title: "자습실 공부왕", rank: p.rank, joint: (rows || []).filter(r => r.rank === p.rank).length > 1, statLabel: "이용 시간", statValue: fmtDur(p.minutes), period: periodLabel, note: period === "all" ? "" : "※ 집계 중 · 현재 순위 기준", date: today() } });
 
   return (
     <div>
@@ -789,6 +792,7 @@ function RankingTab({ since }) {
                   <div style={{ fontSize: 11, color: C.mid }}>{p.days}일 이용</div>
                 </div>
                 <div style={{ fontWeight: 900, color: C.blue, fontSize: 15 }}>{fmtDur(p.minutes)}</div>
+                {p.rank <= 3 && <button onClick={() => openPlq(p)} style={{ marginLeft: 8, background: C.navy, color: C.accent, border: "none", borderRadius: 9, padding: "7px 9px", fontWeight: 800, fontSize: 11, cursor: "pointer", flexShrink: 0 }}>🏅 상패</button>}
               </div>
               <div style={{ height: 6, background: C.bg, borderRadius: 4, marginTop: 8, overflow: "hidden" }}>
                 <div style={{ width: `${Math.max(4, Math.round(p.minutes / max * 100))}%`, height: "100%", background: p.rank === 1 ? C.accent : C.blue }} />
@@ -802,9 +806,10 @@ function RankingTab({ since }) {
           <div style={{ fontSize: 12, fontWeight: 800, color: C.mid, marginBottom: 8 }}>내 순위 찾기</div>
           <input value={me} onChange={e => setMe(e.target.value)} placeholder="이름 입력" style={{ width: "100%", padding: "10px 12px", borderRadius: 9, border: `1.5px solid ${C.border}`, fontSize: 14, boxSizing: "border-box" }} />
           {q && mine.length === 0 && <div style={{ fontSize: 12, color: C.light, marginTop: 8 }}>이 기간에 이용 완료한 기록이 없어요</div>}
-          {mine.map(p => <div key={p.key} style={{ fontSize: 13, color: C.navy, marginTop: 8, fontWeight: 700 }}>{p.name}{tutTag(p.cls)} — {p.rank}등 · {fmtDur(p.minutes)} · {p.days}일</div>)}
+          {mine.map(p => <div key={p.key} style={{ fontSize: 13, color: C.navy, marginTop: 8, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}><span style={{ flex: 1 }}>{p.name}{tutTag(p.cls)} — {p.rank}등 · {fmtDur(p.minutes)} · {p.days}일</span>{p.rank <= 3 && <button onClick={() => openPlq(p)} style={{ background: C.navy, color: C.accent, border: "none", borderRadius: 9, padding: "7px 9px", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>🏅 상패 저장</button>}</div>)}
         </div>
       )}
+      {plq && <PlaqueModal name={plq.name} spec={plq.spec} onClose={() => setPlq(null)} />}
     </div>
   );
 }
@@ -1513,17 +1518,21 @@ function Gallery({ names, onOpen, reloadKey, mineMode }) {
 // ═════════════════════════════════════════════
 const TIER_NAME = { 7: "일주일 개근", 14: "2주 연속", 21: "3주 연속", 30: "한 달 연속", 50: "50일 연속", 100: "100일 연속" };
 const tierProp = n => (n >= 50 ? "grand" : n >= 21 ? "cup" : "medal");
-function PlaqueModal({ n, date, name, demo, onClose }) {
+function PlaqueModal({ n, date, name, demo, spec, onClose }) {
   const [format, setFormat] = useState("feed"); const [mask, setMask] = useState(!demo);
   const [url, setUrl] = useState(""); const [busy, setBusy] = useState(true); const [err, setErr] = useState(""); const [note, setNote] = useState(""); const cvRef = useRef(null);
   const shown = mask ? maskName(name) : name;
+  const rank = !!spec; const sk = rank ? JSON.stringify(spec) : "";
   useEffect(() => {
     let dead = false; setBusy(true); setErr(""); setNote("");
-    renderStreakPlaque({ n, name: shown, date, format, demo }).then(cv => { if (dead) return; cvRef.current = cv; setUrl(cv.toDataURL("image/png")); setBusy(false); })
+    const job = rank ? renderRankPlaque({ ...spec, name: shown, format, demo }) : renderStreakPlaque({ n, name: shown, date, format, demo });
+    job.then(cv => { if (dead) return; cvRef.current = cv; setUrl(cv.toDataURL("image/png")); setBusy(false); })
       .catch(() => { if (!dead) { setErr("이미지를 만들지 못했어요. 잠시 후 다시 시도해주세요"); setBusy(false); } });
     return () => { dead = true; };
-  }, [n, shown, date, format, demo]);
-  const fname = plaqueFileName({ n, date, format });
+  }, [n, shown, date, format, demo, sk]);
+  const fname = rank ? rankFileName({ ...spec, date: spec.date || today(), format }) : plaqueFileName({ n, date, format });
+  const heading = rank ? `🏅 ${spec.title} ${spec.joint ? "공동 " : ""}${spec.rank}위` : `🏅 ${n}일 연속 작도상`;
+  const msg = rank ? `🏆 ${spec.title} ${spec.joint ? "공동 " : ""}${spec.rank}위! ${spec.statLabel} ${spec.statValue}` : `🔥 ${n}일 연속 작도 달성!`;
   const save = async () => {
     if (!cvRef.current) return; setNote("");
     try {
@@ -1536,16 +1545,16 @@ function PlaqueModal({ n, date, name, demo, onClose }) {
   const share = async () => {
     try {
       const blob = await canvasToBlob(cvRef.current); const file = new File([blob], fname, { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: `🔥 ${n}일 연속 작도 달성! #작도챌린지 #건축사시험` });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: `${msg} #작도챌린지 #건축사시험` });
       else setNote("이 기기에서는 바로 공유가 안 돼요. '이미지 저장' 후 인스타그램에서 올려주세요.");
     } catch { /* 사용자가 취소 */ }
   };
-  const copyText = async () => { try { await navigator.clipboard.writeText(`🔥 ${n}일 연속 작도 달성! 하루 한 장, 합격에 한 걸음 ✍️\n#작도챌린지 #건축사시험 #100일작도챌린지`); setNote("공유 문구를 복사했어요!"); } catch { setNote("복사에 실패했어요"); } };
+  const copyText = async () => { try { await navigator.clipboard.writeText(`${msg} 하루 한 장, 합격에 한 걸음 ✍️\n#작도챌린지 #건축사시험 #100일작도챌린지`); setNote("공유 문구를 복사했어요!"); } catch { setNote("복사에 실패했어요"); } };
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "#000000CC", zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
       <div onClick={e => e.stopPropagation()} style={{ background: C.card, borderRadius: 18, padding: 16, width: "100%", maxWidth: 440, maxHeight: "94vh", overflowY: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <div style={{ fontWeight: 900, color: C.navy, fontSize: 16 }}>🏅 {n}일 연속 작도상</div>
+          <div style={{ fontWeight: 900, color: C.navy, fontSize: 16 }}>{heading}</div>
           <button onClick={onClose} style={{ border: "none", background: "none", fontSize: 22, cursor: "pointer", color: C.mid }}>✕</button>
         </div>
         <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
@@ -1568,7 +1577,7 @@ function PlaqueModal({ n, date, name, demo, onClose }) {
     </div>
   );
 }
-function PlaqueBox({ today }) {
+function PlaqueBox({ today, data }) {
   const saved = (() => { try { return normName(localStorage.getItem("sj_last_name") || ""); } catch { return ""; } })();
   const [me, setMe] = useState(saved); const [who, setWho] = useState(saved);
   const [days, setDays] = useState(null); const [err, setErr] = useState(""); const [open, setOpen] = useState(null);
@@ -1588,6 +1597,27 @@ function PlaqueBox({ today }) {
     })();
     return () => { dead = true; };
   }, [who]);
+  const [weeks, setWeeks] = useState(null); const curWeek = data && data.cur_week;
+  useEffect(() => { // 주차별 작도량(완성 도면 장수) 순위: 진행 중인 주도 언제든 현재 순위로 받을 수 있어요
+    if (!curWeek) return undefined; let dead = false;
+    (async () => {
+      const out = [];
+      for (let w = Math.min(curWeek, 15); w >= 1; w--) {
+        const r = await rpc("sj_chal_board", { p_entry: AUTH.entry, p_week: w }, true);
+        if (dead) return; if (!r.ok || !r.data || !r.data.ranking) continue;
+        out.push({ w, ws: r.data.week_start, we: r.data.week_end, rows: r.data.ranking });
+      }
+      if (!dead) setWeeks(out);
+    })();
+    return () => { dead = true; };
+  }, [curWeek]);
+  const myWeeks = (weeks || []).map(wk => {
+    const rows = [...wk.rows].filter(r => (r.posts || 0) > 0).sort((a, b) => b.posts - a.posts || String(a.name).localeCompare(String(b.name), "ko"));
+    let rk = 0, prev = null; rows.forEach((r, i) => { if (r.posts !== prev) { rk = i + 1; prev = r.posts; } r.rank = rk; });
+    const mine = rows.find(r => r.name === who); if (!mine) return null;
+    const third = rows.filter(r => r.rank <= 3).slice(-1)[0];
+    return { ...wk, mine, joint: rows.filter(r => r.rank === mine.rank).length > 1, third, ongoing: today <= wk.we };
+  }).filter(Boolean);
   const find = () => { const n = normName(me); if (n) { try { localStorage.setItem("sj_last_name", n); } catch {} setWho(n); } };
   const info = days ? streakInfo(days, today) : null;
   const next = info ? STREAK_TIERS.find(t => t > info.cur) : null;
@@ -1631,21 +1661,44 @@ function PlaqueBox({ today }) {
             </div>
           );
         })}
+        {myWeeks.length > 0 && <div style={{ fontWeight: 900, color: C.navy, fontSize: 15, margin: "18px 0 4px" }}>🏆 주간 작도왕 <span style={{ fontWeight: 400, fontSize: 11, color: C.light }}>· 완성 도면 장수 기준 · 1~3위 상패</span></div>}
+        {myWeeks.map(m => {
+          const top = m.mine.rank <= 3; const need = m.third && !top ? Math.max(1, m.third.posts - m.mine.posts + (m.mine.rank > 3 ? 0 : 0)) : 0;
+          const medalProp = m.mine.rank === 1 ? "rank_gold" : m.mine.rank === 2 ? "rank_silver" : "rank_bronze";
+          return (
+            <div key={m.w} style={{ ...box, display: "flex", alignItems: "center", gap: 12, borderColor: top ? C.accent : C.border, opacity: top ? 1 : 0.9 }}>
+              <div style={{ width: 64, height: 64, borderRadius: 12, background: "#0F1B3D", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                {top ? <img src={`/plaque/${medalProp}.webp`} alt="" style={{ maxWidth: 52, maxHeight: 52 }} /> : <div style={{ color: "#a0b0cc", fontWeight: 900 }}>{m.mine.rank}위</div>}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 900, color: C.navy, fontSize: 15 }}>{m.w}주차 {m.joint ? "공동 " : ""}{m.mine.rank}위 <span style={{ fontWeight: 400, fontSize: 11, color: C.light }}>· {m.ongoing ? "집계 중" : "확정"}</span></div>
+                <div style={{ fontSize: 11, color: C.mid, marginTop: 2 }}>{fmt(m.ws)} ~ {fmt(m.we)} · 완성 도면 {m.mine.posts}장{!top && m.third ? ` · 3위(${m.third.posts}장)까지 ${m.third.posts - m.mine.posts}장` : ""}</div>
+              </div>
+              {top && <button onClick={() => setOpen({ spec: { title: "주간 작도왕", rank: m.mine.rank, joint: m.joint, statLabel: "완성 도면", statValue: `${m.mine.posts}장`, period: `${m.w}주차 ${fmt(m.ws)} ~ ${fmt(m.we)}`, note: m.ongoing ? "※ 집계 중 · 현재 순위 기준" : "", date: today } })} style={{ background: C.blue, color: "#fff", border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 800, fontSize: 12, cursor: "pointer", flexShrink: 0 }}>이미지 저장</button>}
+            </div>
+          );
+        })}
         <div style={{ fontSize: 11, color: C.light, lineHeight: 1.7 }}>※ 하루 한 장 이상 인증하면 그날이 연속 1일이에요 (하루 기준은 새벽 5시). 어제까지 이어졌다면 오늘 안에 인증하면 유지돼요. 한 번 받은 상패는 연속이 끊겨도 그대로 남아요.</div>
       </>)}
-      {open && <PlaqueModal n={open.n} date={open.date} name={who} onClose={() => setOpen(null)} />}
+      {open && <PlaqueModal n={open.n} date={open.date} spec={open.spec} name={who} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 function PlaqueDemo() {
   const [open, setOpen] = useState(null);
   const samples = [{ n: 7, name: "디자인예시", date: "2026-12-02" }, { n: 30, name: "디자인예시", date: "2026-12-25" }, { n: 100, name: "예시", date: "2027-03-05" }];
+  const rankSamples = [
+    { label: "주간 작도왕 1위 (예시)", spec: { title: "주간 작도왕", rank: 1, joint: false, statLabel: "완성 도면", statValue: "12장", period: "1주차 11.26 ~ 12.2", note: "※ 집계 중 · 현재 순위 기준", date: "2026-11-29" } },
+    { label: "주간 작도왕 공동 2위 (예시)", spec: { title: "주간 작도왕", rank: 2, joint: true, statLabel: "완성 도면", statValue: "10장", period: "1주차 11.26 ~ 12.2", note: "", date: "2026-12-03" } },
+    { label: "자습실 공부왕 3위 (예시)", spec: { title: "자습실 공부왕", rank: 3, joint: false, statLabel: "이용 시간", statValue: "21시간 30분", period: "이번 주 11.23 ~ 11.29", note: "※ 집계 중 · 현재 순위 기준", date: "2026-11-29" } },
+  ];
   return (
     <div style={{ maxWidth: 480, margin: "0 auto", padding: 16 }}>
       <div style={{ fontWeight: 900, color: C.navy, fontSize: 18, marginBottom: 4 }}>🏅 상패 디자인 예시</div>
       <div style={{ fontSize: 12, color: C.mid, marginBottom: 14 }}>실제 참가자 기록이 아닌 디자인 확인용이에요. 눌러서 피드용·스토리용을 확인하세요.</div>
       {samples.map(s => <button key={s.n} onClick={() => setOpen(s)} style={{ display: "block", width: "100%", textAlign: "left", background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 14, marginBottom: 10, fontWeight: 800, color: C.navy, cursor: "pointer", fontSize: 15 }}>{s.n}일 연속 작도상 (예시)</button>)}
-      {open && <PlaqueModal n={open.n} date={open.date} name={open.name} demo onClose={() => setOpen(null)} />}
+      {rankSamples.map(r => <button key={r.label} onClick={() => setOpen({ spec: r.spec, name: "디자인예시" })} style={{ display: "block", width: "100%", textAlign: "left", background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 14, marginBottom: 10, fontWeight: 800, color: C.navy, cursor: "pointer", fontSize: 15 }}>{r.label}</button>)}
+      {open && <PlaqueModal n={open.n} date={open.date} spec={open.spec} name={open.name} demo onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -1773,7 +1826,7 @@ function ChallengeTab({ admin }) {
         )}
 
         {view === "streak" && <StreakBoard streaks={data.streaks} />}
-        {view === "plaques" && <PlaqueBox today={data.today} />}
+        {view === "plaques" && <PlaqueBox today={data.today} data={data} />}
 
         {(view === "gallery" || view === "mine") && <Gallery key={view} mineMode={view === "mine"} names={data.total.map(t => t.name)} onOpen={setOpen} reloadKey={data.feed.length} />}
 
