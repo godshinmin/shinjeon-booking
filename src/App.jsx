@@ -1695,7 +1695,7 @@ function PlaqueBox({ today, data }) {
   );
 }
 function PlaqueDemo() {
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(null); const [pop, setPop] = useState(false);
   const samples = [{ n: 3, name: "디자인예시", date: "2026-11-28", combo: true }, { n: 7, name: "디자인예시", date: "2026-12-02" }, { n: 30, name: "디자인예시", date: "2026-12-25" }, { n: 100, name: "예시", date: "2027-03-05" }];
   const rankSamples = [
     { label: "주간 작도왕 1위 (예시)", spec: { title: "주간 작도왕", rank: 1, joint: false, statLabel: "완성 도면", statValue: "12장", period: "1주차 11.26 ~ 12.2", note: "※ 집계 중 · 현재 순위 기준", date: "2026-11-29" } },
@@ -1708,6 +1708,8 @@ function PlaqueDemo() {
       <div style={{ fontSize: 12, color: C.mid, marginBottom: 14 }}>실제 참가자 기록이 아닌 디자인 확인용이에요. 눌러서 피드용·스토리용을 확인하세요.</div>
       {samples.map(s => <button key={s.n} onClick={() => setOpen(s)} style={{ display: "block", width: "100%", textAlign: "left", background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 14, marginBottom: 10, fontWeight: 800, color: C.navy, cursor: "pointer", fontSize: 15 }}>{s.combo ? `${s.n}일 COMBO (예시)` : `${s.n}일 연속 작도상 (예시)`}</button>)}
       {rankSamples.map(r => <button key={r.label} onClick={() => setOpen({ spec: r.spec, name: "디자인예시" })} style={{ display: "block", width: "100%", textAlign: "left", background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 14, marginBottom: 10, fontWeight: 800, color: C.navy, cursor: "pointer", fontSize: 15 }}>{r.label}</button>)}
+      <button onClick={() => setPop(true)} style={{ display: "block", width: "100%", textAlign: "left", background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 14, marginBottom: 10, fontWeight: 800, color: C.navy, cursor: "pointer", fontSize: 15 }}>🎉 상패 팝업 (예시)</button>
+      {pop && <PlaquePopup items={[{ key: "s7", text: "🏅 7일 연속 작도상 (예시)" }, { key: "w1", text: "🏆 1주차 주간 작도왕 2위 (예시)" }]} onGo={() => setPop(false)} onClose={() => setPop(false)} />}
       {open && <PlaqueModal n={open.n} date={open.date} spec={open.spec} combo={open.combo} name={open.name} demo onClose={() => setOpen(null)} />}
     </div>
   );
