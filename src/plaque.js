@@ -112,8 +112,8 @@ export async function renderRankPlaque({ title, rank, joint, statLabel, statValu
   ctx.save(); // 메달 리본 윗부분이 잘려 있어서 부드럽게 사라지게 해요
   const off = document.createElement("canvas"); off.width = pw; off.height = ph; const oc = off.getContext("2d");
   oc.drawImage(prop, 0, 0, pw, ph); oc.globalCompositeOperation = "destination-in";
-  const mk = oc.createLinearGradient(0, 0, 0, ph * 0.16); mk.addColorStop(0, "rgba(0,0,0,0)"); mk.addColorStop(1, "rgba(0,0,0,1)");
-  oc.fillStyle = mk; oc.fillRect(0, 0, pw, ph * 0.16); oc.fillRect(0, ph * 0.16, pw, ph);
+  const mk = oc.createLinearGradient(0, 0, 0, ph); mk.addColorStop(0, "rgba(0,0,0,0)"); mk.addColorStop(0.16, "rgba(0,0,0,1)"); mk.addColorStop(1, "rgba(0,0,0,1)");
+  oc.fillStyle = mk; oc.fillRect(0, 0, pw, ph);
   ctx.drawImage(off, px, L.propTop); ctx.restore();
   // 순위 (가장 크게)
   const txt = joint ? `공동 ${rank}위` : `${rank}위`;
