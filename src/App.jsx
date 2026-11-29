@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { renderStreakPlaque, canvasToBlob, plaqueFileName, streakInfo, STREAK_TIERS } from "./plaque.js";
 
 // ═════════════════════════════════════════════
 //  서버(Supabase) 연결
@@ -1507,6 +1508,148 @@ function Gallery({ names, onOpen, reloadKey, mineMode }) {
   );
 }
 
+// ═════════════════════════════════════════════
+//  🏅 내 상패함: 연속 작도상 (7·14·21·30·50·100일) 이미지 저장 (인스타 피드·스토리용 PNG)
+// ═════════════════════════════════════════════
+const TIER_NAME = { 7: "일주일 개근", 14: "2주 연속", 21: "3주 연속", 30: "한 달 연속", 50: "50일 연속", 100: "100일 연속" };
+const tierProp = n => (n >= 50 ? "grand" : n >= 21 ? "cup" : "medal");
+function PlaqueModal({ n, date, name, demo, onClose }) {
+  const [format, setFormat] = useState("feed"); const [mask, setMask] = useState(!demo);
+  const [url, setUrl] = useState(""); const [busy, setBusy] = useState(true); const [err, setErr] = useState(""); const [note, setNote] = useState(""); const cvRef = useRef(null);
+  const shown = mask ? maskName(name) : name;
+  useEffect(() => {
+    let dead = false; setBusy(true); setErr(""); setNote("");
+    renderStreakPlaque({ n, name: shown, date, format, demo }).then(cv => { if (dead) return; cvRef.current = cv; setUrl(cv.toDataURL("image/png")); setBusy(false); })
+      .catch(() => { if (!dead) { setErr("이미지를 만들지 못했어요. 잠시 후 다시 시도해주세요"); setBusy(false); } });
+    return () => { dead = true; };
+  }, [n, shown, date, format, demo]);
+  const fname = plaqueFileName({ n, date, format });
+  const save = async () => {
+    if (!cvRef.current) return; setNote("");
+    try {
+      const blob = await canvasToBlob(cvRef.current); const href = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = href; a.download = fname; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(href), 4000);
+      setNote("저장을 시도했어요. 갤러리에 안 보이면 아래 이미지를 길게 눌러 '이미지 저장'을 선택해주세요.");
+    } catch { setErr("저장에 실패했어요. 아래 이미지를 길게 눌러 저장해주세요."); }
+  };
+  const share = async () => {
+    try {
+      const blob = await canvasToBlob(cvRef.current); const file = new File([blob], fname, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: `🔥 ${n}일 연속 작도 달성! #작도챌린지 #건축사시험` });
+      else setNote("이 기기에서는 바로 공유가 안 돼요. '이미지 저장' 후 인스타그램에서 올려주세요.");
+    } catch { /* 사용자가 취소 */ }
+  };
+  const copyText = async () => { try { await navigator.clipboard.writeText(`🔥 ${n}일 연속 작도 달성! 하루 한 장, 합격에 한 걸음 ✍️\n#작도챌린지 #건축사시험 #100일작도챌린지`); setNote("공유 문구를 복사했어요!"); } catch { setNote("복사에 실패했어요"); } };
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "#000000CC", zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: C.card, borderRadius: 18, padding: 16, width: "100%", maxWidth: 440, maxHeight: "94vh", overflowY: "auto" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+          <div style={{ fontWeight: 900, color: C.navy, fontSize: 16 }}>🏅 {n}일 연속 작도상</div>
+          <button onClick={onClose} style={{ border: "none", background: "none", fontSize: 22, cursor: "pointer", color: C.mid }}>✕</button>
+        </div>
+        <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+          {[["feed", "피드용 (4:5)"], ["story", "스토리용 (9:16)"]].map(([k, l]) => <button key={k} onClick={() => setFormat(k)} style={{ flex: 1, padding: "9px 4px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 13, border: `1.5px solid ${format === k ? C.blue : C.border}`, background: format === k ? C.blue : C.card, color: format === k ? "#fff" : C.mid }}>{l}</button>)}
+        </div>
+        <div style={{ background: "#0F1B3D", borderRadius: 12, minHeight: 200, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+          {busy ? <div style={{ color: "#a0b0cc", padding: 40, fontSize: 13 }}>⏳ 상패를 만드는 중…</div> : url ? <img src={url} alt="상패 미리보기" style={{ width: "100%", maxHeight: "56vh", objectFit: "contain", display: "block" }} /> : null}
+        </div>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: C.mid, margin: "10px 0" }}>
+          <input type="checkbox" checked={!mask} onChange={e => setMask(!e.target.checked)} /> 이름을 그대로 표시할래요 (끄면 {maskName(name)}처럼 가려져요)
+        </label>
+        {err && <div style={{ background: "#FFF1F0", color: C.err, borderRadius: 10, padding: 10, fontSize: 12, marginBottom: 8 }}>{err}</div>}
+        {note && <div style={{ background: "#EEF3FF", color: C.navy, borderRadius: 10, padding: 10, fontSize: 12, marginBottom: 8 }}>{note}</div>}
+        <button onClick={save} disabled={busy || !url} style={{ width: "100%", background: C.blue, color: "#fff", border: "none", borderRadius: 12, padding: 14, fontWeight: 900, fontSize: 15, cursor: "pointer", opacity: busy || !url ? 0.5 : 1 }}>⬇ {format === "story" ? "스토리용" : "피드용"} 이미지 저장 (PNG)</button>
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <button onClick={share} disabled={busy || !url} style={{ flex: 1, background: C.card, border: `1.5px solid ${C.border}`, borderRadius: 11, padding: 11, fontWeight: 800, fontSize: 13, cursor: "pointer", color: C.navy }}>📤 공유하기</button>
+          <button onClick={copyText} style={{ flex: 1, background: C.card, border: `1.5px solid ${C.border}`, borderRadius: 11, padding: 11, fontWeight: 800, fontSize: 13, cursor: "pointer", color: C.navy }}>📝 문구 복사</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+function PlaqueBox({ today }) {
+  const saved = (() => { try { return normName(localStorage.getItem("sj_last_name") || ""); } catch { return ""; } })();
+  const [me, setMe] = useState(saved); const [who, setWho] = useState(saved);
+  const [days, setDays] = useState(null); const [err, setErr] = useState(""); const [open, setOpen] = useState(null);
+  useEffect(() => {
+    if (!who) { setDays(null); return undefined; }
+    let dead = false; setDays(null); setErr("");
+    (async () => {
+      const all = []; let off = 0, total = 1;
+      while (off < total && off < 1500) {
+        const r = await rpc("sj_chal_gallery", { p_entry: AUTH.entry, p_name: who, p_off: off }, true);
+        if (dead) return;
+        if (!r.ok) { setErr(failMsg(r, "기록을 불러오지 못했어요")); return; }
+        total = r.data.total || 0; const it = r.data.items || []; if (!it.length) break;
+        all.push(...it.map(x => x.day)); off += it.length;
+      }
+      if (!dead) setDays(all);
+    })();
+    return () => { dead = true; };
+  }, [who]);
+  const find = () => { const n = normName(me); if (n) { try { localStorage.setItem("sj_last_name", n); } catch {} setWho(n); } };
+  const info = days ? streakInfo(days, today) : null;
+  const next = info ? STREAK_TIERS.find(t => t > info.cur) : null;
+  const box = { background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 12, marginBottom: 12 };
+  return (
+    <div>
+      <div style={box}>
+        <div style={{ fontSize: 12, color: C.mid, marginBottom: 8 }}>내 이름을 입력하면 연속 작도상을 이미지로 저장할 수 있어요 📸</div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <input value={me} onChange={e => setMe(e.target.value)} onKeyDown={e => { if (e.key === "Enter") find(); }} placeholder="내 이름" style={{ ...inputStyle, flex: 1 }} />
+          <button onClick={find} style={{ background: C.navy, color: "#fff", border: "none", borderRadius: 10, padding: "0 18px", fontWeight: 800, cursor: "pointer", fontSize: 13 }}>조회</button>
+        </div>
+      </div>
+      {err && <div style={{ background: "#FFF1F0", color: C.err, borderRadius: 10, padding: 12, fontSize: 12, marginBottom: 12 }}>{err}</div>}
+      {who && days === null && !err && <div style={{ textAlign: "center", padding: 30, color: C.mid }}>⏳ 불러오는 중…</div>}
+      {info && info.total === 0 && <div style={{ ...box, textAlign: "center", color: C.mid, fontSize: 13 }}>아직 인증 기록이 없어요. 오늘 첫 인증을 올리고 연속 기록을 시작해 보세요! 🔥</div>}
+      {info && info.total > 0 && (<>
+        <div style={{ ...box, background: C.navy, color: "#fff", border: "none" }}>
+          <div style={{ fontSize: 14, fontWeight: 900 }}>{who}님의 기록</div>
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            {[["현재 연속", `${info.cur}일`], ["최고 연속", `${info.best}일`], ["총 인증", `${info.total}일`]].map(([l, v]) => (
+              <div key={l} style={{ flex: 1, background: "#ffffff18", borderRadius: 11, padding: "9px 4px", textAlign: "center" }}><div style={{ fontSize: 10, color: "#a0b0cc" }}>{l}</div><div style={{ fontSize: 20, fontWeight: 900, color: C.accent }}>{v}</div></div>
+            ))}
+          </div>
+          {next && <div style={{ fontSize: 12, color: "#C9D6F5", marginTop: 10 }}>🎯 {next}일 연속 상패까지 <b style={{ color: C.accent }}>{next - info.cur}일</b> 남았어요{info.cur === 0 ? " (오늘 인증하면 다시 시작!)" : ""}</div>}
+        </div>
+        {STREAK_TIERS.map(T => {
+          const got = info.got[T];
+          return (
+            <div key={T} style={{ ...box, display: "flex", alignItems: "center", gap: 12, opacity: got ? 1 : 0.75, borderColor: got ? C.accent : C.border }}>
+              <div style={{ width: 64, height: 64, borderRadius: 12, background: "#0F1B3D", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, position: "relative" }}>
+                <img src={`/plaque/${tierProp(T)}.webp`} alt="" style={{ maxWidth: 52, maxHeight: 52, filter: got ? "none" : "grayscale(1) brightness(0.55)" }} />
+                {!got && <div style={{ position: "absolute", fontSize: 20 }}>🔒</div>}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 900, color: C.navy, fontSize: 15 }}>{T}일 연속 작도상 <span style={{ fontWeight: 400, fontSize: 11, color: C.light }}>· {TIER_NAME[T]}</span></div>
+                <div style={{ fontSize: 11, color: C.mid, marginTop: 2 }}>{got ? `${got.replace(/-/g, ".")} 달성` : `${T}일 연속으로 인증하면 받아요 (지금 ${info.cur}/${T}일)`}</div>
+                {!got && <div style={{ height: 5, background: C.bg, borderRadius: 4, marginTop: 6, overflow: "hidden" }}><div style={{ width: `${Math.min(100, Math.round(info.cur / T * 100))}%`, height: "100%", background: C.blue }} /></div>}
+              </div>
+              {got && <button onClick={() => setOpen({ n: T, date: got })} style={{ background: C.blue, color: "#fff", border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 800, fontSize: 12, cursor: "pointer", flexShrink: 0 }}>이미지 저장</button>}
+            </div>
+          );
+        })}
+        <div style={{ fontSize: 11, color: C.light, lineHeight: 1.7 }}>※ 하루 한 장 이상 인증하면 그날이 연속 1일이에요 (하루 기준은 새벽 5시). 어제까지 이어졌다면 오늘 안에 인증하면 유지돼요. 한 번 받은 상패는 연속이 끊겨도 그대로 남아요.</div>
+      </>)}
+      {open && <PlaqueModal n={open.n} date={open.date} name={who} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+function PlaqueDemo() {
+  const [open, setOpen] = useState(null);
+  const samples = [{ n: 7, name: "디자인예시", date: "2026-12-02" }, { n: 30, name: "디자인예시", date: "2026-12-25" }, { n: 100, name: "예시", date: "2027-03-05" }];
+  return (
+    <div style={{ maxWidth: 480, margin: "0 auto", padding: 16 }}>
+      <div style={{ fontWeight: 900, color: C.navy, fontSize: 18, marginBottom: 4 }}>🏅 상패 디자인 예시</div>
+      <div style={{ fontSize: 12, color: C.mid, marginBottom: 14 }}>실제 참가자 기록이 아닌 디자인 확인용이에요. 눌러서 피드용·스토리용을 확인하세요.</div>
+      {samples.map(s => <button key={s.n} onClick={() => setOpen(s)} style={{ display: "block", width: "100%", textAlign: "left", background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 14, marginBottom: 10, fontWeight: 800, color: C.navy, cursor: "pointer", fontSize: 15 }}>{s.n}일 연속 작도상 (예시)</button>)}
+      {open && <PlaqueModal n={open.n} date={open.date} name={open.name} demo onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
 function ChallengeTab({ admin }) {
   const todayN = useTodayN();
   const [data, setData] = useState(null); const [fail, setFail] = useState(""); const [week, setWeek] = useState(null);
@@ -1570,7 +1713,7 @@ function ChallengeTab({ admin }) {
         {!canPost && !data.ended && <div style={{ fontSize: 11, color: C.light, textAlign: "center", marginBottom: 14 }}>시작일부터 이 자리에 인증 올리기 버튼이 활성화돼요</div>}
 
         <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
-          {[["week", "주간 순위"], ["total", "누적 순위"], ["streak", "🔥 연속"], ["gallery", "📷 전체 도면"], ["mine", "🙋 내 작도"]].map(([k, l]) => <button key={k} onClick={() => setView(k)} style={{ flex: 1, padding: "10px 2px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 12,
+          {[["week", "주간 순위"], ["total", "누적 순위"], ["streak", "🔥 연속"], ["plaques", "🏅 상패"], ["gallery", "📷 전체 도면"], ["mine", "🙋 내 작도"]].map(([k, l]) => <button key={k} onClick={() => setView(k)} style={{ flex: 1, padding: "10px 2px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 12,
             border: `1.5px solid ${view === k ? C.blue : C.border}`, background: view === k ? C.blue : C.card, color: view === k ? "#fff" : C.mid }}>{l}</button>)}
         </div>
 
@@ -1630,6 +1773,7 @@ function ChallengeTab({ admin }) {
         )}
 
         {view === "streak" && <StreakBoard streaks={data.streaks} />}
+        {view === "plaques" && <PlaqueBox today={data.today} />}
 
         {(view === "gallery" || view === "mine") && <Gallery key={view} mineMode={view === "mine"} names={data.total.map(t => t.name)} onOpen={setOpen} reloadKey={data.feed.length} />}
 
@@ -2092,7 +2236,7 @@ function Diagnostics() {
 // ═════════════════════════════════════════════
 //  메인 앱
 // ═════════════════════════════════════════════
-export default function App() {
+function AppMain() {
   const wide = useWide(900);
   // ── 입장 코드 ──
   const [guest, setGuest] = useState(false);
@@ -2560,3 +2704,5 @@ export default function App() {
     </div>
   );
 }
+
+export default function App() { return typeof window !== "undefined" && window.location.hash === "#plaque-demo" ? <PlaqueDemo /> : <AppMain />; }
