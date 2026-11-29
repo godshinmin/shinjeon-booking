@@ -1518,21 +1518,21 @@ function Gallery({ names, onOpen, reloadKey, mineMode }) {
 // ═════════════════════════════════════════════
 const TIER_NAME = { 7: "일주일 개근", 14: "2주 연속", 21: "3주 연속", 30: "한 달 연속", 50: "50일 연속", 100: "100일 연속" };
 const tierProp = n => (n >= 50 ? "grand" : n >= 21 ? "cup" : "medal");
-function PlaqueModal({ n, date, name, demo, spec, onClose }) {
+function PlaqueModal({ n, date, name, demo, spec, combo, onClose }) {
   const [format, setFormat] = useState("feed"); const [mask, setMask] = useState(!demo);
   const [url, setUrl] = useState(""); const [busy, setBusy] = useState(true); const [err, setErr] = useState(""); const [note, setNote] = useState(""); const cvRef = useRef(null);
   const shown = mask ? maskName(name) : name;
   const rank = !!spec; const sk = rank ? JSON.stringify(spec) : "";
   useEffect(() => {
     let dead = false; setBusy(true); setErr(""); setNote("");
-    const job = rank ? renderRankPlaque({ ...spec, name: shown, format, demo }) : renderStreakPlaque({ n, name: shown, date, format, demo });
+    const job = rank ? renderRankPlaque({ ...spec, name: shown, format, demo }) : renderStreakPlaque({ n, name: shown, date, format, demo, combo, color: combo ? RAINBOW[(n - 1) % 7] : "" });
     job.then(cv => { if (dead) return; cvRef.current = cv; setUrl(cv.toDataURL("image/png")); setBusy(false); })
       .catch(() => { if (!dead) { setErr("이미지를 만들지 못했어요. 잠시 후 다시 시도해주세요"); setBusy(false); } });
     return () => { dead = true; };
-  }, [n, shown, date, format, demo, sk]);
-  const fname = rank ? rankFileName({ ...spec, date: spec.date || today(), format }) : plaqueFileName({ n, date, format });
-  const heading = rank ? `🏅 ${spec.title} ${spec.joint ? "공동 " : ""}${spec.rank}위` : `🏅 ${n}일 연속 작도상`;
-  const msg = rank ? `🏆 ${spec.title} ${spec.joint ? "공동 " : ""}${spec.rank}위! ${spec.statLabel} ${spec.statValue}` : `🔥 ${n}일 연속 작도 달성!`;
+  }, [n, shown, date, format, demo, sk, combo]);
+  const fname = rank ? rankFileName({ ...spec, date: spec.date || today(), format }) : plaqueFileName({ n, date, format, combo });
+  const heading = rank ? `🏅 ${spec.title} ${spec.joint ? "공동 " : ""}${spec.rank}위` : combo ? `🔥 ${n}일 연속 COMBO` : `🏅 ${n}일 연속 작도상`;
+  const msg = rank ? `🏆 ${spec.title} ${spec.joint ? "공동 " : ""}${spec.rank}위! ${spec.statLabel} ${spec.statValue}` : combo ? `🔥 ${n}일 연속 작도 COMBO!` : `🔥 ${n}일 연속 작도 달성!`;
   const save = async () => {
     if (!cvRef.current) return; setNote("");
     try {
@@ -1644,6 +1644,16 @@ function PlaqueBox({ today, data }) {
           </div>
           {next && <div style={{ fontSize: 12, color: "#C9D6F5", marginTop: 10 }}>🎯 {next}일 연속 상패까지 <b style={{ color: C.accent }}>{next - info.cur}일</b> 남았어요{info.cur === 0 ? " (오늘 인증하면 다시 시작!)" : ""}</div>}
         </div>
+        {info.cur >= 2 && (
+          <div style={{ ...box, display: "flex", alignItems: "center", gap: 12, borderColor: RAINBOW[(info.cur - 1) % 7], borderWidth: 2 }}>
+            <div style={{ width: 64, height: 64, borderRadius: 12, background: RAINBOW[(info.cur - 1) % 7], display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 30 }}>{COMBO(info.cur)[0]}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 900, color: C.navy, fontSize: 15 }}>지금 {info.cur}일 연속 COMBO!</div>
+              <div style={{ fontSize: 11, color: C.mid, marginTop: 2 }}>진행 중인 연속 기록을 언제든 이미지로 저장할 수 있어요</div>
+            </div>
+            <button onClick={() => setOpen({ n: info.cur, date: today, combo: true })} style={{ background: C.blue, color: "#fff", border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 800, fontSize: 12, cursor: "pointer", flexShrink: 0 }}>이미지 저장</button>
+          </div>
+        )}
         {STREAK_TIERS.map(T => {
           const got = info.got[T];
           return (
@@ -1680,13 +1690,13 @@ function PlaqueBox({ today, data }) {
         })}
         <div style={{ fontSize: 11, color: C.light, lineHeight: 1.7 }}>※ 하루 한 장 이상 인증하면 그날이 연속 1일이에요 (하루 기준은 새벽 5시). 어제까지 이어졌다면 오늘 안에 인증하면 유지돼요. 한 번 받은 상패는 연속이 끊겨도 그대로 남아요.</div>
       </>)}
-      {open && <PlaqueModal n={open.n} date={open.date} spec={open.spec} name={who} onClose={() => setOpen(null)} />}
+      {open && <PlaqueModal n={open.n} date={open.date} spec={open.spec} combo={open.combo} name={who} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 function PlaqueDemo() {
   const [open, setOpen] = useState(null);
-  const samples = [{ n: 7, name: "디자인예시", date: "2026-12-02" }, { n: 30, name: "디자인예시", date: "2026-12-25" }, { n: 100, name: "예시", date: "2027-03-05" }];
+  const samples = [{ n: 3, name: "디자인예시", date: "2026-11-28", combo: true }, { n: 7, name: "디자인예시", date: "2026-12-02" }, { n: 30, name: "디자인예시", date: "2026-12-25" }, { n: 100, name: "예시", date: "2027-03-05" }];
   const rankSamples = [
     { label: "주간 작도왕 1위 (예시)", spec: { title: "주간 작도왕", rank: 1, joint: false, statLabel: "완성 도면", statValue: "12장", period: "1주차 11.26 ~ 12.2", note: "※ 집계 중 · 현재 순위 기준", date: "2026-11-29" } },
     { label: "주간 작도왕 공동 2위 (예시)", spec: { title: "주간 작도왕", rank: 2, joint: true, statLabel: "완성 도면", statValue: "10장", period: "1주차 11.26 ~ 12.2", note: "", date: "2026-12-03" } },
@@ -1696,9 +1706,36 @@ function PlaqueDemo() {
     <div style={{ maxWidth: 480, margin: "0 auto", padding: 16 }}>
       <div style={{ fontWeight: 900, color: C.navy, fontSize: 18, marginBottom: 4 }}>🏅 상패 디자인 예시</div>
       <div style={{ fontSize: 12, color: C.mid, marginBottom: 14 }}>실제 참가자 기록이 아닌 디자인 확인용이에요. 눌러서 피드용·스토리용을 확인하세요.</div>
-      {samples.map(s => <button key={s.n} onClick={() => setOpen(s)} style={{ display: "block", width: "100%", textAlign: "left", background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 14, marginBottom: 10, fontWeight: 800, color: C.navy, cursor: "pointer", fontSize: 15 }}>{s.n}일 연속 작도상 (예시)</button>)}
+      {samples.map(s => <button key={s.n} onClick={() => setOpen(s)} style={{ display: "block", width: "100%", textAlign: "left", background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 14, marginBottom: 10, fontWeight: 800, color: C.navy, cursor: "pointer", fontSize: 15 }}>{s.combo ? `${s.n}일 COMBO (예시)` : `${s.n}일 연속 작도상 (예시)`}</button>)}
       {rankSamples.map(r => <button key={r.label} onClick={() => setOpen({ spec: r.spec, name: "디자인예시" })} style={{ display: "block", width: "100%", textAlign: "left", background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 14, marginBottom: 10, fontWeight: 800, color: C.navy, cursor: "pointer", fontSize: 15 }}>{r.label}</button>)}
-      {open && <PlaqueModal n={open.n} date={open.date} spec={open.spec} name={open.name} demo onClose={() => setOpen(null)} />}
+      {open && <PlaqueModal n={open.n} date={open.date} spec={open.spec} combo={open.combo} name={open.name} demo onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+// 🎉 상패를 받을 수 있게 되면 알려줘요 (오늘 하루 / 일주일 동안 안 보기 가능)
+const PLQ_SNOOZE = "sj_plq_snooze", PLQ_SEEN = "sj_plq_seen";
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
+function PlaquePopup({ items, onGo, onClose }) {
+  const snooze = ms => { try { localStorage.setItem(PLQ_SNOOZE, String(Date.now() + ms)); } catch {} onClose(); };
+  const endOfToday = () => { const d = new Date(); d.setHours(24, 0, 0, 0); return d.getTime() - Date.now(); };
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "#000000B0", zIndex: 1900, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div style={{ background: C.card, borderRadius: 20, padding: "22px 18px 14px", width: "100%", maxWidth: 380, textAlign: "center", boxShadow: "0 10px 40px #0008" }}>
+        <div style={{ fontSize: 44, lineHeight: 1 }}>🎉</div>
+        <div style={{ fontWeight: 900, color: C.navy, fontSize: 19, margin: "8px 0 4px" }}>상패를 받을 수 있어요!</div>
+        <div style={{ fontSize: 12, color: C.mid, marginBottom: 12 }}>인스타 피드·스토리용 이미지로 저장해서 자랑해 보세요 📸</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 14 }}>
+          {items.slice(0, 3).map(it => <div key={it.key} style={{ background: "#FFF8E6", border: `1px solid ${C.accent}`, borderRadius: 11, padding: "10px 12px", fontWeight: 800, color: C.navy, fontSize: 14 }}>{it.text}</div>)}
+          {items.length > 3 && <div style={{ fontSize: 11, color: C.light }}>외 {items.length - 3}개</div>}
+        </div>
+        <button onClick={onGo} style={{ width: "100%", background: C.blue, color: "#fff", border: "none", borderRadius: 12, padding: 14, fontWeight: 900, fontSize: 15, cursor: "pointer" }}>🏅 상패 받으러 가기</button>
+        <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+          <button onClick={() => snooze(endOfToday())} style={{ flex: 1, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 4px", fontSize: 12, color: C.mid, cursor: "pointer", fontWeight: 700 }}>오늘 하루 안 보기</button>
+          <button onClick={() => snooze(7 * 86400000)} style={{ flex: 1, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 4px", fontSize: 12, color: C.mid, cursor: "pointer", fontWeight: 700 }}>일주일 동안 안 보기</button>
+        </div>
+        <button onClick={onClose} style={{ marginTop: 8, border: "none", background: "none", color: C.light, fontSize: 12, cursor: "pointer", padding: 6 }}>닫기</button>
+      </div>
     </div>
   );
 }
@@ -1709,6 +1746,7 @@ function ChallengeTab({ admin }) {
   const [view, setView] = useState("week"); const [posting, setPosting] = useState(false); const [open, setOpen] = useState(null);
   const [thumbs, setThumbs] = useState({}); const reqId = useRef(0);
   const me = (() => { try { return normName(localStorage.getItem("sj_last_name") || ""); } catch { return ""; } })();
+  const [popup, setPopup] = useState(null);
 
   const load = useCallback(async () => {
     const id = ++reqId.current;
@@ -1719,6 +1757,29 @@ function ChallengeTab({ admin }) {
   }, [week]);
   useEffect(() => { load(); const t = setInterval(() => { if (document.visibilityState !== "hidden") load(); }, 30000); return () => clearInterval(t); }, [load]);
 
+  useEffect(() => { // 받을 수 있는 상패가 생기면 알려줘요
+    if (!data || !data.configured || !me) return;
+    if (Date.now() < Number(lsGet(PLQ_SNOOZE, "0"))) return;
+    try { if (sessionStorage.getItem("sj_plq_closed")) return; } catch { /* 무시 */ }
+    let seen = []; try { seen = JSON.parse(lsGet(PLQ_SEEN, "[]")); } catch { seen = []; }
+    const items = []; const st = data.streaks && data.streaks[me];
+    if (st) {
+      for (const T of STREAK_TIERS) if (T <= (st.cur || 0) && !seen.includes("s" + T)) items.push({ key: "s" + T, text: `🏅 ${T}일 연속 작도상` });
+      if ((st.cur || 0) >= 3 && (st.cur || 0) < 7 && !seen.includes("c3")) items.push({ key: "c3", text: `🔥 ${st.cur}일 연속 COMBO!` });
+    }
+    if (data.week === data.cur_week && data.ranking) {
+      const rows = [...data.ranking].filter(r => (r.posts || 0) > 0).sort((a, b) => b.posts - a.posts);
+      const mine = rows.find(r => r.name === me);
+      if (mine) { const rank = 1 + rows.filter(r => r.posts > mine.posts).length; if (rank <= 3 && !seen.includes(`w${data.week}r${rank}`)) items.push({ key: `w${data.week}r${rank}`, text: `🏆 ${data.week}주차 주간 작도왕 ${rank}위 (${mine.posts}장)` }); }
+    }
+    setPopup(items.length ? items : null);
+  }, [data, me]);
+  const closePopup = () => { try { sessionStorage.setItem("sj_plq_closed", "1"); } catch { /* 무시 */ } setPopup(null); };
+  const goPopup = () => {
+    let seen = []; try { seen = JSON.parse(lsGet(PLQ_SEEN, "[]")); } catch { seen = []; }
+    try { localStorage.setItem(PLQ_SEEN, JSON.stringify([...new Set([...seen, ...(popup || []).map(i => i.key)])])); } catch { /* 무시 */ }
+    setPopup(null); setView("plaques");
+  };
   const feed = useMemo(() => (data && data.configured ? data.feed : []), [data]);
   useEffect(() => { // 화면에 보이는 작은 사진만 필요한 만큼 불러와요
     const ids = feed.map(f => f.id); const need = ids.filter(id => !thumbCache.has(id));
@@ -1848,6 +1909,7 @@ function ChallengeTab({ admin }) {
     <div>
       {fail && <div style={{ background: "#FFF1F0", color: C.err, borderRadius: 10, padding: 12, fontSize: 12, marginBottom: 12 }}>{fail} <button onClick={load} style={{ border: "none", background: "none", color: C.blue, fontWeight: 700, cursor: "pointer" }}>다시 시도</button></div>}
       {body}
+      {popup && !posting && <PlaquePopup items={popup} onGo={goPopup} onClose={closePopup} />}
       {posting && <ChalPostSheet title={cfg ? cfg.name : ""} onClose={() => setPosting(false)} onDone={() => { setPosting(false); setWeek(null); load(); }} />}
       {open && <ChalPhotoSheet post={open} admin={admin} onClose={() => setOpen(null)} onDeleted={() => { setOpen(null); load(); }} />}
     </div>
