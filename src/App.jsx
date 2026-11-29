@@ -1158,7 +1158,7 @@ function ChalSettings({ examDate }) {
 // 👀 둘러보기: 입장 코드 없이 구경만 (예약 현황·예약자·큰 사진은 보이지 않고, 예약·인증도 할 수 없어요)
 function GuestView({ onExit }) {
   const wide = useWide(900);
-  const [tab, setTab] = useState("book");
+  const [tab, setTab] = useState("chal");
   const todayN = useTodayN(); const [info, setInfo] = useState(null); const [chal, setChal] = useState(null); const [week, setWeek] = useState(null); const [view, setView] = useState("week"); const [fail, setFail] = useState("");
   useEffect(() => {
     let dead = false;
@@ -1310,7 +1310,7 @@ function GuestView({ onExit }) {
       </header>
       {<div style={{ padding: "10px 14px", background: C.bg, borderBottom: `1px solid ${C.border}` }}><LinkBar links={links || {}} /></div>}
       <div style={{ display: "flex", background: C.card, borderBottom: `1px solid ${C.border}` }}>
-        {[["book", "📅 자습실 안내"], ["chal", "✍️ 작도 챌린지"]].map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ flex: 1, padding: "13px 2px", border: "none", background: "none", cursor: "pointer", fontWeight: tab === k ? 800 : 400, fontSize: 13, color: tab === k ? C.blue : C.light, borderBottom: `2.5px solid ${tab === k ? C.blue : "transparent"}` }}>{l}</button>)}
+        {[["chal", "✍️ 작도 챌린지"], ["book", "📅 자습실 안내"]].map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ flex: 1, padding: "13px 2px", border: "none", background: "none", cursor: "pointer", fontWeight: tab === k ? 800 : 400, fontSize: 13, color: tab === k ? C.blue : C.light, borderBottom: `2.5px solid ${tab === k ? C.blue : "transparent"}` }}>{l}</button>)}
       </div>
       <div style={{ maxWidth: wide ? 1000 : 480, margin: "0 auto", padding: 16 }}>
         <div style={{ fontSize: 11, color: C.mid, background: "#EEF3FF", borderRadius: 10, padding: "8px 12px", marginBottom: 12, textAlign: "center" }}>👀 구경만 할 수 있는 화면이에요. 예약·인증은 <b>입장</b> 후 가능해요.</div>
@@ -1404,12 +1404,6 @@ function EntryRank() {
   );
   return (
     <div>
-      {d.study_show !== false && <div style={box}>
-        <div style={{ color: "#fff", fontSize: 14, fontWeight: 800 }}>📚 이번 주 자습실 이용 TOP 5</div>
-        <div style={{ color: "#a0b0cc", fontSize: 11, margin: "3px 0 10px" }}>{fmt(d.week_start)} ~ {fmt(d.week_end)} · 이용을 마친 시간 · 🏆 공부왕 랭킹과 같은 기준</div>
-        {study.length === 0 && <div style={{ color: "#a0b0cc", fontSize: 12, padding: "6px 0 8px" }}>이번 주 첫 번째 주인공이 되어보세요! 💪</div>}
-        {study.map(p => line(p.name, p.rank, p.name, fmtDur(p.minutes)))}
-      </div>}
       {chal && (<>
         <div style={box}>
           <div style={{ color: "#fff", fontSize: 14, fontWeight: 800, display: "flex", justifyContent: "space-between" }}><span>✍️ {chal.name} 전체 TOP 5</span></div>
@@ -1433,6 +1427,12 @@ function EntryRank() {
           );
         })()}
       </>)}
+      {d.study_show !== false && <div style={box}>
+        <div style={{ color: "#fff", fontSize: 14, fontWeight: 800 }}>📚 이번 주 자습실 이용 TOP 5</div>
+        <div style={{ color: "#a0b0cc", fontSize: 11, margin: "3px 0 10px" }}>{fmt(d.week_start)} ~ {fmt(d.week_end)} · 이용을 마친 시간 · 🏆 공부왕 랭킹과 같은 기준</div>
+        {study.length === 0 && <div style={{ color: "#a0b0cc", fontSize: 12, padding: "6px 0 8px" }}>이번 주 첫 번째 주인공이 되어보세요! 💪</div>}
+        {study.map(p => line(p.name, p.rank, p.name, fmtDur(p.minutes)))}
+      </div>}
     </div>
   );
 }
@@ -2135,7 +2135,7 @@ export default function App() {
   };
 
   // ── UI 상태 ──
-  const [tab, setTab] = useState("book");
+  const [tab, setTab] = useState("chal");
   const [admin, setAdmin] = useState(false);
   const [pw, setPw] = useState(""); const [pwErr, setPwErr] = useState(""); const [loginBusy, setLoginBusy] = useState(false);
   const [showChgPw, setShowChgPw] = useState(false);
@@ -2353,7 +2353,7 @@ export default function App() {
     const t = AUTH.token; AUTH.token = ""; AUTH.entry = "";
     if (t) rpc("sj_admin_logout", { p_token: t }, true);
     try { localStorage.removeItem("sj_booking_entry_code"); localStorage.removeItem("sj_booking_role"); } catch {}
-    setAdmin(false); setRole("full"); setTab("book"); setEntryOk(false); setEntryInput(""); setEntryMsg(""); setDate(today());
+    setAdmin(false); setRole("full"); setTab("chal"); setEntryOk(false); setEntryInput(""); setEntryMsg(""); setDate(today());
   };
   const changeAdminPw = async (cur, next) => {
     const r = await rpc("sj_admin_change_pw", { p_token: AUTH.token, p_cur: cur, p_new: next });
@@ -2428,7 +2428,7 @@ export default function App() {
 
       <div style={{ background: C.card, borderBottom: `1px solid ${C.border}`, position: "sticky", top: (notice ? 38 : 0) + 54, zIndex: 99 }}>
         <div style={{ display: "flex" }}>
-          {(role === "chal" ? [["chal", "✍️ 작도 챌린지"]] : [["book", "📅 예약"], ["mine", "🗒 내 예약"], ["chal", "✍️ 작도"], ...(admin || cfg.showRanking ? [["rank", "🏆 랭킹"]] : []), ["admin", admin ? "⚙️ 관리" : "🔒 관리"]]).map(([k, l]) => (
+          {(role === "chal" ? [["chal", "✍️ 작도 챌린지"]] : [["chal", "✍️ 작도"], ["book", "📅 예약"], ["mine", "🗒 내 예약"], ...(admin || cfg.showRanking ? [["rank", "🏆 랭킹"]] : []), ["admin", admin ? "⚙️ 관리" : "🔒 관리"]]).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} style={{ flex: 1, padding: "13px 2px", border: "none", background: "none", cursor: "pointer", fontWeight: tab === k ? 800 : 400, fontSize: 12, color: tab === k ? C.blue : C.light, borderBottom: `2.5px solid ${tab === k ? C.blue : "transparent"}` }}>{l}</button>
           ))}
         </div>
