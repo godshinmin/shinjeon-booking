@@ -30,7 +30,7 @@ export async function renderStreakPlaque({ n, name, date, format = "feed", demo 
 
   const L = format === "story"
     ? { propTop: 350, propH: 520, numY: 1140, numS: 270, lblY: 1228, lblS: 62, nameY: 1350, nameS: 112, dateY: 1425, dateS: 40, cheerY: 1500 }
-    : { propTop: 300, propH: 470, numY: 985, numS: 230, lblY: 1058, lblS: 54, nameY: 1160, nameS: 96, dateY: 1220, dateS: 36, cheerY: 1282 };
+    : { propTop: 290, propH: 440, numY: 945, numS: 225, lblY: 1015, lblS: 52, nameY: 1112, nameS: 94, dateY: 1168, dateS: 36, cheerY: 1210 };
 
   // 트로피 (글로우 + 그림)
   const ph = L.propH, pw = Math.round(prop.width * (ph / prop.height));
