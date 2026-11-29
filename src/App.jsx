@@ -1327,7 +1327,7 @@ function GuestView({ onExit }) {
   );
 }
 
-// 입장 코드 화면 아래 순위판: 이번 주 자습실 이용 TOP 5 + 작도 챌린지 전체 TOP 5 (입장 전에도 볼 수 있고, 이름은 가려서 보여줘요)
+// 입장 코드 화면 아래 순위판: 이번 주 자습실 이용 TOP 5 + 작도 챌린지 전체 순위(20명) (입장 전에도 볼 수 있고, 이름은 가려서 보여줘요)
 
 function useTodayN() {
   const [n, setN] = useState(null);
@@ -1400,7 +1400,7 @@ function EntryRank() {
   const box = { marginTop: 14, background: "#ffffff10", borderRadius: 16, padding: "16px 16px 12px", border: "1px solid #ffffff22", textAlign: "left" };
   const study = rankRows(d.study || [], p => `${p.minutes}`);
   const chal = d.chal && d.chal.show ? d.chal : null;
-  const chalRows = chal ? rankRows(byDays((chal.top || []).map(p => ({ ...p, days: p.days ?? p.posts }))), p => `${p.days}`).filter(p => p.rank <= 5) : [];
+  const chalRows = chal ? rankRows(byDays((chal.top || []).map(p => ({ ...p, days: p.days ?? p.posts }))), p => `${p.days}`).slice(0, 20) : [];
   const line = (k, r, name, val, st) => (
     <div key={k} style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 0", borderTop: "1px solid #ffffff14" }}>
       <div style={{ width: 34, fontSize: r <= 3 ? 20 : 13, fontWeight: 900, color: "#fff", textAlign: "center" }}>{medal(r)}</div>
@@ -1412,7 +1412,7 @@ function EntryRank() {
     <div>
       {chal && (<>
         <div style={box}>
-          <div style={{ color: "#fff", fontSize: 14, fontWeight: 800, display: "flex", justifyContent: "space-between" }}><span>✍️ {chal.name} 전체 TOP 5</span></div>
+          <div style={{ color: "#fff", fontSize: 14, fontWeight: 800, display: "flex", justifyContent: "space-between" }}><span>✍️ {chal.name} 전체 순위</span></div>
           <BigDday end={chal.end} t={todayN} dark />
           <div style={{ color: "#a0b0cc", fontSize: 11, margin: "3px 0 10px" }}>{chal.started ? `하루 한 장만 그려도 인증 1일 · 인증한 날이 많은 순` : `${fmt(chal.start)}(${DAY[new Date(chal.start + "T12:00:00").getDay()]}) 시작`}</div>
           {chalRows.length === 0 && <div style={{ color: "#a0b0cc", fontSize: 12, padding: "6px 0 8px" }}>{chal.started ? "아직 인증이 없어요. 첫 번째 주인공이 되어보세요! 💪" : "시작하면 이곳에 순위가 나와요"}</div>}
@@ -1434,7 +1434,7 @@ function EntryRank() {
         })()}
       </>)}
       {d.study_show !== false && <div style={box}>
-        <div style={{ color: "#fff", fontSize: 14, fontWeight: 800 }}>📚 이번 주 자습실 이용 TOP 5</div>
+        <div style={{ color: "#fff", fontSize: 14, fontWeight: 800 }}>📚 이번 주 자습실 이용 순위</div>
         <div style={{ color: "#a0b0cc", fontSize: 11, margin: "3px 0 10px" }}>{fmt(d.week_start)} ~ {fmt(d.week_end)} · 이용을 마친 시간 · 🏆 자습실 랭킹과 같은 기준</div>
         {study.length === 0 && <div style={{ color: "#a0b0cc", fontSize: 12, padding: "6px 0 8px" }}>이번 주 첫 번째 주인공이 되어보세요! 💪</div>}
         {study.map(p => line(p.name, p.rank, p.name, fmtDur(p.minutes)))}
