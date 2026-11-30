@@ -919,12 +919,146 @@ function ComboGuide({ dark }) {
 const byPosts = rows => [...(rows || [])].sort((a, b) => (b.posts || 0) - (a.posts || 0) || String(a.name).localeCompare(String(b.name), "ko"));
 const SESS_LABEL = { 1: "1교시", 2: "2교시", 3: "3교시" };
 
+// ═════════════════════════════════════════════
+//  👩‍🏫 선생님(반)별 대항전: 수강생이 선생님을 고르면 반별 작도·자습실 순위를 보여줘요
+// ═════════════════════════════════════════════
+const TEACHER_EXTRA = ["개인과외", "해당없음"];
+function useTeacherInfo() {
+  const [info, setInfo] = useState(null);
+  const load = useCallback(async () => {
+    const r = await rpc("sj_chal_teacher_map", { p_entry: AUTH.entry }, true);
+    if (r.ok && r.data && r.data.ok) setInfo({ teachers: r.data.teachers || [], extra: r.data.extra || TEACHER_EXTRA, map: r.data.map || {} });
+    else setInfo(false); // 서버 준비 전이면 선택 칸을 숨겨요
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  return [info, load];
+}
+function TeacherSelect({ info, value, onChange }) {
+  return (
+    <div>
+      <label style={labelStyle}>내 선생님 *</label>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {[...info.teachers, ...info.extra].map(t => <button key={t} type="button" onClick={() => onChange(t)} style={{ padding: "9px 11px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 13,
+          border: `1.5px solid ${value === t ? C.blue : C.border}`, background: value === t ? C.blue : C.card, color: value === t ? "#fff" : C.mid }}>{t}</button>)}
+      </div>
+      <div style={{ fontSize: 10, color: C.light, marginTop: 5 }}>한 번 고르면 저장돼요. 바꾸려면 관리자에게 말씀해주세요.</div>
+    </div>
+  );
+}
+function TeacherBanner({ me, info, reload }) {
+  const [t, setT] = useState(""); const [pw, setPw] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  if (!info || !me || info.map[me]) return null;
+  const go = async () => {
+    if (!t) return setMsg("선생님을 선택해주세요"); if (!/^\d{4}$/.test(pw)) return setMsg("내 비밀번호 4자리를 입력해주세요");
+    setBusy(true); setMsg("");
+    const r = await rpc("sj_chal_teacher_set", { p_entry: AUTH.entry, p_name: me, p_pw: pw, p_teacher: t }, true);
+    setBusy(false);
+    if (r.ok && r.data && r.data.ok) { await reload(); return; }
+    setMsg((r.data && r.data.msg) || "저장하지 못했어요. 잠시 후 다시 시도해주세요");
+  };
+  return (
+    <div style={{ background: "#FFF8E6", border: `1.5px solid ${C.accent}`, borderRadius: 14, padding: 14, marginBottom: 12 }}>
+      <div style={{ fontWeight: 900, color: C.navy, fontSize: 14, marginBottom: 4 }}>👩‍🏫 {me}님, 내 선생님을 선택해주세요!</div>
+      <div style={{ fontSize: 11, color: C.mid, marginBottom: 10 }}>선생님별 대항전에 참여하려면 꼭 필요해요. (한 번만 고르면 돼요)</div>
+      <TeacherSelect info={info} value={t} onChange={setT} />
+      <input type="password" inputMode="numeric" maxLength={4} value={pw} onChange={e => setPw(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="내 비밀번호 4자리" style={{ ...inputStyle, marginTop: 10 }} />
+      {msg && <div style={{ color: C.err, fontSize: 12, fontWeight: 700, marginTop: 8 }}>⚠️ {msg}</div>}
+      <button onClick={go} disabled={busy} style={{ width: "100%", marginTop: 10, background: C.blue, color: "#fff", border: "none", borderRadius: 11, padding: 12, fontWeight: 900, cursor: "pointer", opacity: busy ? 0.6 : 1 }}>{busy ? "저장 중…" : "선택 완료"}</button>
+    </div>
+  );
+}
+function TeacherBoard({ data }) {
+  const [info, reload] = useTeacherInfo(); const [mode, setMode] = useState("chal"); const [study, setStudy] = useState(null);
+  useEffect(() => { // 최근 7일 자습실 이용 시간 (자습실 입장 코드가 아니면 못 불러와서 그때는 작도만 보여줘요)
+    let dead = false;
+    (async () => { const rows = await fetchRankRows(addDays(today(), -6), today()); if (!dead) setStudy(rows === null ? false : buildRanking(rows, today(), nowHM())); })();
+    return () => { dead = true; };
+  }, []);
+  if (info === null) return <div style={{ textAlign: "center", padding: 30, color: C.mid }}>⏳ 불러오는 중…</div>;
+  if (info === false) return <div style={{ textAlign: "center", padding: 30, color: C.mid, fontSize: 13 }}>선생님별 대항전을 준비 중이에요 🛠</div>;
+  const daysOf = {}; (data.total || []).forEach(p => { daysOf[normName(p.name)] = p.days || 0; });
+  const minOf = {}; if (study) study.forEach(p => { minOf[normName(p.name)] = (minOf[normName(p.name)] || 0) + (p.minutes || 0); });
+  const names = Object.keys(info.map);
+  const rows = info.teachers.map(t => {
+    const mem = names.filter(n => info.map[n] === t); const n = mem.length;
+    const val = mode === "chal" ? mem.reduce((a, x) => a + (daysOf[x] || 0), 0) : mem.reduce((a, x) => a + (minOf[x] || 0), 0);
+    return { t, n, val, avg: n ? val / n : 0 };
+  }).filter(r => r.n > 0).sort((a, b) => b.avg - a.avg || b.val - a.val || a.t.localeCompare(b.t, "ko"));
+  let rk = 0, prev = null; rows.forEach((r, i) => { if (r.avg !== prev) { rk = i + 1; prev = r.avg; } r.rank = rk; });
+  const max = rows.reduce((m, r) => Math.max(m, r.avg), 0) || 1;
+  const medal = r => r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : `${r}등`;
+  const fmtV = v => (mode === "chal" ? `${Math.round(v * 10) / 10}일` : fmtDur(Math.round(v)));
+  const joined = new Set((data.total || []).map(p => normName(p.name))); const unpicked = [...joined].filter(n => !info.map[n]).length;
+  const extra = TEACHER_EXTRA.map(e => [e, names.filter(n => info.map[n] === e).length]).filter(x => x[1] > 0);
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+        {[["chal", "✍️ 작도 (인증일)"], ["study", "📚 자습실 (최근 7일)"]].map(([k, l]) => <button key={k} onClick={() => setMode(k)} style={{ flex: 1, padding: "10px 4px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 12, border: `1.5px solid ${mode === k ? C.blue : C.border}`, background: mode === k ? C.blue : C.card, color: mode === k ? "#fff" : C.mid }}>{l}</button>)}
+      </div>
+      <div style={{ fontSize: 11, color: C.light, marginBottom: 10, lineHeight: 1.6 }}>{mode === "chal" ? "반 전체가 인증한 날의 합계를 인원으로 나눈 1인 평균 순이에요. 인원이 많은 반이 유리하지 않아요!" : "최근 7일 동안 이용을 마친 자습실 시간의 1인 평균 순이에요. 이름이 작도 챌린지와 같아야 반영돼요."}</div>
+      {mode === "study" && study === null && <div style={{ textAlign: "center", padding: 24, color: C.mid }}>⏳ 불러오는 중…</div>}
+      {mode === "study" && study === false && <div style={{ background: C.bg, borderRadius: 12, padding: 14, fontSize: 12, color: C.mid }}>자습실 입장 코드로 들어와야 자습실 순위를 볼 수 있어요.</div>}
+      {!(mode === "study" && (study === null || study === false)) && (rows.length === 0
+        ? <div style={{ textAlign: "center", padding: 30, color: C.mid, fontSize: 13 }}>아직 선생님을 고른 참가자가 없어요. 인증을 올릴 때 선생님을 선택해주세요!</div>
+        : rows.map(r => (
+          <div key={r.t} style={{ background: C.card, border: `1px solid ${r.rank <= 3 ? C.accent : C.border}`, borderRadius: 13, padding: "11px 14px", marginBottom: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ width: 40, fontSize: r.rank <= 3 ? 24 : 15, fontWeight: 900, color: C.navy, textAlign: "center" }}>{medal(r.rank)}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 900, color: C.navy, fontSize: 15 }}>{r.t}</div>
+                <div style={{ fontSize: 11, color: C.mid }}>{r.n}명 · 합계 {fmtV(r.val)}</div>
+              </div>
+              <div style={{ textAlign: "right" }}><div style={{ fontSize: 10, color: C.light }}>1인 평균</div><div style={{ fontWeight: 900, color: C.blue, fontSize: 17 }}>{fmtV(r.avg)}</div></div>
+            </div>
+            <div style={{ height: 5, background: C.bg, borderRadius: 4, marginTop: 8, overflow: "hidden" }}><div style={{ width: `${Math.round(r.avg / max * 100)}%`, height: "100%", background: r.rank === 1 ? C.accent : C.blue }} /></div>
+          </div>
+        )))}
+      <div style={{ fontSize: 11, color: C.light, lineHeight: 1.7, marginTop: 6 }}>
+        {extra.length > 0 && <>순위 제외: {extra.map(([e, n]) => `${e} ${n}명`).join(" · ")}<br /></>}
+        {unpicked > 0 && <>아직 선생님을 고르지 않은 참가자 {unpicked}명 (인증 올릴 때 선택할 수 있어요)</>}
+      </div>
+    </div>
+  );
+}
+function TeacherAdmin() {
+  const [info, reload] = useTeacherInfo(); const [list, setList] = useState(null); const [msg, setMsg] = useState(null); const [name, setName] = useState(""); const [t, setT] = useState("");
+  useEffect(() => { if (info && list === null) setList(info.teachers.join("\n")); }, [info, list]);
+  if (!info) return null;
+  const saveList = async () => {
+    const arr = list.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
+    const r = await rpc("sj_admin_chal_teachers", { p_token: AUTH.token, p_list: arr });
+    if (r.ok) { setMsg({ ok: true, t: "선생님 목록을 저장했어요" }); reload(); } else setMsg({ ok: false, t: (r.data && r.data.msg) || "저장하지 못했어요" });
+  };
+  const saveMember = async () => {
+    const n = normName(name); if (!n || !t) return setMsg({ ok: false, t: "이름과 선생님을 선택해주세요" });
+    const r = await rpc("sj_admin_chal_member_teacher", { p_token: AUTH.token, p_name: n, p_teacher: t });
+    if (r.ok) { setMsg({ ok: true, t: `${n} 님의 선생님을 ${t}(으)로 정했어요` }); reload(); } else setMsg({ ok: false, t: (r.data && r.data.msg) || "저장하지 못했어요" });
+  };
+  return (
+    <div style={{ marginTop: 14, padding: 12, background: C.bg, borderRadius: 12 }}>
+      <div style={{ fontSize: 13, fontWeight: 800, color: C.navy, marginBottom: 8 }}>👩‍🏫 선생님 관리</div>
+      <div style={{ fontSize: 11, color: C.light, marginBottom: 6 }}>선택 목록 (한 줄에 한 명 · "개인과외", "해당없음"은 자동으로 들어가요). 이름을 바꾸면 이미 고른 참가자는 따로 고쳐주세요.</div>
+      <textarea value={list || ""} onChange={e => setList(e.target.value)} rows={7} style={{ ...inputStyle, resize: "vertical" }} />
+      <button onClick={saveList} style={{ marginTop: 8, background: C.navy, color: "#fff", border: "none", borderRadius: 10, padding: "9px 16px", fontWeight: 800, cursor: "pointer", fontSize: 13 }}>목록 저장</button>
+      <div style={{ fontSize: 11, color: C.light, margin: "14px 0 6px" }}>참가자 선생님 바꾸기</div>
+      <div style={{ display: "flex", gap: 8 }}>
+        <input value={name} onChange={e => setName(e.target.value)} placeholder="이름" style={{ ...inputStyle, flex: 1 }} />
+        <select value={t} onChange={e => setT(e.target.value)} style={{ ...inputStyle, width: 150 }}><option value="">선생님</option>{[...info.teachers, ...info.extra].map(x => <option key={x} value={x}>{x}</option>)}</select>
+      </div>
+      <button onClick={saveMember} style={{ marginTop: 8, background: C.navy, color: "#fff", border: "none", borderRadius: 10, padding: "9px 16px", fontWeight: 800, cursor: "pointer", fontSize: 13 }}>선생님 변경</button>
+      {msg && <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: msg.ok ? C.ok : C.err }}>{msg.ok ? "✅ " : "⚠️ "}{msg.t}</div>}
+    </div>
+  );
+}
+
 function ChalPostSheet({ title, onClose, onDone }) {
   const [name, setName] = useState(() => { try { return localStorage.getItem("sj_last_name") || ""; } catch { return ""; } });
   const [sess, setSess] = useState(0); const [minutes, setMinutes] = useState("");
   const [file, setFile] = useState(null); const [preview, setPreview] = useState("");
   const [pw, setPw] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const idRef = useRef(uid()); const prepRef = useRef(null);
+  const [tinfo] = useTeacherInfo(); const [teacher, setTeacher] = useState("");
+  const myTeacher = tinfo ? tinfo.map[normName(name)] : null;
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const pick = e => {
     const f = e.target.files && e.target.files[0];
@@ -942,6 +1076,7 @@ function ChalPostSheet({ title, onClose, onDone }) {
     if (!mins || mins < 5 || mins > 600) return setErr("작도시간(분)을 5~600 사이로 입력해주세요");
     if (!file) return setErr("작도한 사진을 선택해주세요");
     if (!/^\d{4}$/.test(pw)) return setErr("삭제용 비밀번호 숫자 4자리를 입력해주세요");
+    if (tinfo && !myTeacher && !teacher) return setErr("내 선생님을 선택해주세요");
     setBusy(true); setErr("");
     let img;
     try { img = (prepRef.current && await prepRef.current) || await compressPhoto(file); } catch { setBusy(false); return setErr(photoErrMsg(file)); }
@@ -952,7 +1087,11 @@ function ChalPostSheet({ title, onClose, onDone }) {
       if (i < 2) await new Promise(x => setTimeout(x, 800));
     }
     setBusy(false);
-    if (r.ok) { try { localStorage.setItem("sj_last_name", nm); } catch {} onDone(); return; }
+    if (r.ok) {
+      try { localStorage.setItem("sj_last_name", nm); } catch {}
+      if (tinfo && !myTeacher && teacher) { await rpc("sj_chal_teacher_set", { p_entry: AUTH.entry, p_name: nm, p_pw: pw, p_teacher: teacher }, true); }
+      onDone(); return;
+    }
     setErr(r.status === 0 || r.status >= 500 ? "서버 응답을 확인하지 못했어요. 올라갔을 수 있으니 목록을 확인하고, 없으면 다시 눌러주세요" : failMsg(r, "올리지 못했어요. 잠시 후 다시 시도해주세요"));
   };
   return (
@@ -964,6 +1103,9 @@ function ChalPostSheet({ title, onClose, onDone }) {
       {err && <ErrBox>{err}</ErrBox>}
       <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 18 }}>
         <div><label style={labelStyle}>이름 *</label><input value={name} onChange={e => setName(e.target.value)} placeholder="홍길동" style={inputStyle} /></div>
+        {tinfo && (myTeacher
+          ? <div style={{ fontSize: 12, color: C.navy, background: "#EEF3FF", borderRadius: 8, padding: "8px 10px", fontWeight: 700 }}>👩‍🏫 내 선생님: {myTeacher}</div>
+          : normName(name) ? <TeacherSelect info={tinfo} value={teacher} onChange={setTeacher} /> : null)}
         <div>
           <label style={labelStyle}>교시 *</label>
           <div style={{ display: "flex", gap: 8 }}>
@@ -1140,6 +1282,7 @@ function ChalAdmin({ cfg, examDate, onSaved }) {
       })()}
       <div style={{ fontSize: 11, color: C.light, marginTop: 12, lineHeight: 1.7 }}>🗜 올린 지 3주가 지난 사진은 자동으로 작은 사진(확대 불가)이 돼요. <button onClick={async () => { const r = await rpc("sj_admin_chal_purge", { p_token: AUTH.token }); if (r.ok) { setMsg({ ok: true, t: `${r.data.n}장을 작은 사진으로 줄였어요` }); loadUsage(); } }} style={{ border: `1px solid ${C.border}`, background: C.bg, borderRadius: 7, padding: "3px 8px", fontSize: 11, fontWeight: 700, color: C.mid, cursor: "pointer" }}>지금 정리하기</button></div>
       <ResetPw />
+      <TeacherAdmin />
       <TrashBox />
       <div style={{ fontSize: 11, color: C.light, marginTop: 6, lineHeight: 1.7 }}>📦 보관 중인 인증 사진: {usage ? `${usage.count}장 · ${mb}MB` : "확인 중…"} (무료 서버 용량은 약 500MB예요)</div>
       {usage && usage.bytes > 350 * 1048576 && <div style={{ fontSize: 12, color: C.err, fontWeight: 800, marginTop: 6 }}>⚠️ 용량이 {Math.round(usage.bytes / 5242880)}% 찼어요. 500MB가 넘으면 예약 저장도 멈춰요. 오래된 사진을 지우거나 유료 전환이 필요해요.</div>}
@@ -1749,6 +1892,7 @@ function ChallengeTab({ admin }) {
   const [thumbs, setThumbs] = useState({}); const reqId = useRef(0);
   const me = (() => { try { return normName(localStorage.getItem("sj_last_name") || ""); } catch { return ""; } })();
   const [popup, setPopup] = useState(null);
+  const [tbInfo, tbReload] = useTeacherInfo();
 
   const load = useCallback(async () => {
     const id = ++reqId.current;
@@ -1829,7 +1973,7 @@ function ChallengeTab({ admin }) {
         {!canPost && !data.ended && <div style={{ fontSize: 11, color: C.light, textAlign: "center", marginBottom: 14 }}>시작일부터 이 자리에 인증 올리기 버튼이 활성화돼요</div>}
 
         <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
-          {[["week", "주간 순위"], ["total", "누적 순위"], ["streak", "🔥 연속"], ["plaques", "🏅 상패"], ["gallery", "📷 전체 도면"], ["mine", "🙋 내 작도"]].map(([k, l]) => <button key={k} onClick={() => setView(k)} style={{ flex: 1, padding: "10px 2px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 12,
+          {[["week", "주간 순위"], ["total", "누적 순위"], ["streak", "🔥 연속"], ["teachers", "👩‍🏫 반별"], ["plaques", "🏅 상패"], ["gallery", "📷 전체 도면"], ["mine", "🙋 내 작도"]].map(([k, l]) => <button key={k} onClick={() => setView(k)} style={{ flex: 1, padding: "10px 2px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 12,
             border: `1.5px solid ${view === k ? C.blue : C.border}`, background: view === k ? C.blue : C.card, color: view === k ? "#fff" : C.mid }}>{l}</button>)}
         </div>
 
@@ -1889,6 +2033,7 @@ function ChallengeTab({ admin }) {
         )}
 
         {view === "streak" && <StreakBoard streaks={data.streaks} />}
+        {view === "teachers" && <TeacherBoard data={data} />}
         {view === "plaques" && <PlaqueBox today={data.today} data={data} />}
 
         {(view === "gallery" || view === "mine") && <Gallery key={view} mineMode={view === "mine"} names={data.total.map(t => t.name)} onOpen={setOpen} reloadKey={data.feed.length} />}
@@ -1910,6 +2055,7 @@ function ChallengeTab({ admin }) {
   return (
     <div>
       {fail && <div style={{ background: "#FFF1F0", color: C.err, borderRadius: 10, padding: 12, fontSize: 12, marginBottom: 12 }}>{fail} <button onClick={load} style={{ border: "none", background: "none", color: C.blue, fontWeight: 700, cursor: "pointer" }}>다시 시도</button></div>}
+      {tbInfo && <TeacherBanner me={me} info={tbInfo} reload={tbReload} />}
       {body}
       {popup && !posting && <PlaquePopup items={popup} onGo={goPopup} onClose={closePopup} />}
       {posting && <ChalPostSheet title={cfg ? cfg.name : ""} onClose={() => setPosting(false)} onDone={() => { setPosting(false); setWeek(null); load(); }} />}
