@@ -748,7 +748,7 @@ function RankingTab({ since }) {
 
   const load = useCallback(async () => {
     const id = ++reqId.current;
-    const base = period === "week" ? weekStart() : period === "month" ? monthStart() : "2000-01-01";
+    const base = period === "week" ? addDays(today(), -6) : period === "month" ? monthStart() : "2000-01-01";
     const from = since && since > base ? since : base;
     if (from > today()) { setFail(false); setRows([]); return; }
     const data = await fetchRankRows(from, today());
@@ -765,7 +765,7 @@ function RankingTab({ since }) {
   const max = top.length ? top[0].minutes : 1;
   const q = normName(me);
   const mine = q && rows ? rows.filter(p => p.name === q) : [];
-  const periodLabel = period === "week" ? `이번 주 ${fmt(weekStart())} ~ ${fmt(addDays(weekStart(), 6))}` : period === "month" ? `이번 달 ${fmt(monthStart())} ~ ${fmt(today())}` : `전체 ${since ? fmt(since) : ""} ~ ${fmt(today())}`;
+  const periodLabel = period === "week" ? `최근 7일 ${fmt(addDays(today(), -6))} ~ ${fmt(today())}` : period === "month" ? `이번 달 ${fmt(monthStart())} ~ ${fmt(today())}` : `전체 ${since ? fmt(since) : ""} ~ ${fmt(today())}`;
   const openPlq = p => setPlq({ name: p.name, spec: { title: "자습실 공부왕", rank: p.rank, joint: (rows || []).filter(r => r.rank === p.rank).length > 1, statLabel: "이용 시간", statValue: fmtDur(p.minutes), period: periodLabel, note: period === "all" ? "" : "※ 집계 중 · 현재 순위 기준", date: today() } });
 
   return (
@@ -773,7 +773,7 @@ function RankingTab({ since }) {
       <div style={{ fontSize: 17, fontWeight: 900, color: C.navy, marginBottom: 4 }}>🏆 자습실 랭킹</div>
       <div style={{ fontSize: 11, color: C.light, marginBottom: 12 }}>예약해서 이용을 마친 시간 기준이에요 (출석 체크가 아니라 예약 기준){since && ` · ${fmt(since)}부터 집계`}</div>
       <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
-        {[["week", "이번 주"], ["month", "이번 달"], ["all", "전체"]].map(([k, l]) => (
+        {[["week", "최근 7일"], ["month", "이번 달"], ["all", "전체"]].map(([k, l]) => (
           <button key={k} onClick={() => setPeriod(k)} style={{ flex: 1, padding: "10px 4px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 13,
             border: `1.5px solid ${period === k ? C.blue : C.border}`, background: period === k ? C.blue : C.card, color: period === k ? "#fff" : C.mid }}>{l}</button>
         ))}
@@ -1327,7 +1327,7 @@ function GuestView({ onExit }) {
   );
 }
 
-// 입장 코드 화면 아래 순위판: 이번 주 자습실 이용 TOP 5 + 작도 챌린지 전체 순위(20명) (입장 전에도 볼 수 있고, 이름은 가려서 보여줘요)
+// 입장 코드 화면 아래 순위판: 최근 7일 자습실 이용 순위 + 작도 챌린지 전체 순위(20명) (입장 전에도 볼 수 있고, 이름은 가려서 보여줘요)
 
 function useTodayN() {
   const [n, setN] = useState(null);
@@ -1434,9 +1434,9 @@ function EntryRank() {
         })()}
       </>)}
       {d.study_show !== false && <div style={box}>
-        <div style={{ color: "#fff", fontSize: 14, fontWeight: 800 }}>📚 이번 주 자습실 이용 순위</div>
+        <div style={{ color: "#fff", fontSize: 14, fontWeight: 800 }}>📚 최근 7일 자습실 이용 순위</div>
         <div style={{ color: "#a0b0cc", fontSize: 11, margin: "3px 0 10px" }}>{fmt(d.week_start)} ~ {fmt(d.week_end)} · 이용을 마친 시간 · 🏆 자습실 랭킹과 같은 기준</div>
-        {study.length === 0 && <div style={{ color: "#a0b0cc", fontSize: 12, padding: "6px 0 8px" }}>이번 주 첫 번째 주인공이 되어보세요! 💪</div>}
+        {study.length === 0 && <div style={{ color: "#a0b0cc", fontSize: 12, padding: "6px 0 8px" }}>오늘 첫 번째 주인공이 되어보세요! 💪</div>}
         {study.map(p => line(p.name, p.rank, p.name, fmtDur(p.minutes)))}
       </div>}
     </div>
@@ -1700,7 +1700,7 @@ function PlaqueDemo() {
   const rankSamples = [
     { label: "주간 작도왕 1위 (예시)", spec: { title: "주간 작도왕", rank: 1, joint: false, statLabel: "완성 도면", statValue: "12장", period: "1주차 11.26 ~ 12.2", note: "※ 집계 중 · 현재 순위 기준", date: "2026-11-29" } },
     { label: "주간 작도왕 공동 2위 (예시)", spec: { title: "주간 작도왕", rank: 2, joint: true, statLabel: "완성 도면", statValue: "10장", period: "1주차 11.26 ~ 12.2", note: "", date: "2026-12-03" } },
-    { label: "자습실 공부왕 3위 (예시)", spec: { title: "자습실 공부왕", rank: 3, joint: false, statLabel: "이용 시간", statValue: "21시간 30분", period: "이번 주 11.23 ~ 11.29", note: "※ 집계 중 · 현재 순위 기준", date: "2026-11-29" } },
+    { label: "자습실 공부왕 3위 (예시)", spec: { title: "자습실 공부왕", rank: 3, joint: false, statLabel: "이용 시간", statValue: "21시간 30분", period: "최근 7일 11.23 ~ 11.29", note: "※ 집계 중 · 현재 순위 기준", date: "2026-11-29" } },
   ];
   return (
     <div style={{ maxWidth: 480, margin: "0 auto", padding: 16 }}>
