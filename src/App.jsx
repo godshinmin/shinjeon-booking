@@ -1321,7 +1321,7 @@ function GuestView({ onExit }) {
   useEffect(() => {
     if (tab !== "chal") return undefined;
     let dead = false;
-    (async () => { const r = await rpc("sj_public_chal", { p_week: week }, true); if (!dead) { if (r.ok && r.data.ok) { setChal(r.data); setFail(""); } else setFail("챌린지 정보를 불러오지 못했어요"); } })();
+    (async () => { let r = await rpc("sj_public_chal", { p_week: week, p_entry: AUTH.entry }, true); if (r.missing) r = await rpc("sj_public_chal", { p_week: week }, true); if (!dead) { if (r.ok && r.data.ok) { setChal(r.data); setFail(""); } else setFail("챌린지 정보를 불러오지 못했어요"); } })();
     return () => { dead = true; };
   }, [tab, week]);
   const [day, setDay] = useState(0); const [dayData, setDayData] = useState(null);
@@ -1533,7 +1533,7 @@ function EntryRank() {
   const todayN = useTodayN();
   useEffect(() => {
     let dead = false;
-    const go = async () => { const r = await rpc("sj_public_board", {}, true); if (!dead && r.ok && r.data.ok) setD(r.data); };
+    const go = async () => { let r = await rpc("sj_public_board", { p_entry: AUTH.entry || null }, true); if (r.missing) r = await rpc("sj_public_board", {}, true); if (!dead && r.ok && r.data.ok) setD(r.data); };
     go();
     const t = setInterval(() => { if (document.visibilityState !== "hidden") go(); }, 60000);
     return () => { dead = true; clearInterval(t); };
