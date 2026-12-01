@@ -10,7 +10,7 @@ alter table sj_private.chal_member enable row level security;
 create or replace function public.sj_chal_teacher_map(p_entry text) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
-  if not sj_private.chal_ok(p_entry) then return sj_private.err('entry', '입장 코드 확인이 필요해요'); end if;
+  if not sj_private.gate_chal(p_entry) then return sj_private.err('entry', '입장 코드 확인이 필요해요'); end if;
   return jsonb_build_object('ok', true,
     'teachers', (select list from sj_private.chal_teachers where id = 1),
     'extra', '["개인과외","해당없음"]'::jsonb,
@@ -22,7 +22,7 @@ create or replace function public.sj_chal_teacher_set(p_entry text, p_name text,
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare v_name text := sj_private.norm_name(p_name); v_owner text; v_list jsonb;
 begin
-  if not sj_private.chal_ok(p_entry) then return sj_private.err('entry', '입장 코드 확인이 필요해요'); end if;
+  if not sj_private.gate_chal(p_entry) then return sj_private.err('entry', '입장 코드 확인이 필요해요'); end if;
   select list into v_list from sj_private.chal_teachers where id = 1;
   if not (v_list ? p_teacher or p_teacher in ('개인과외', '해당없음')) then return sj_private.err('teacher', '목록에 있는 선생님을 선택해주세요'); end if;
   if coalesce(p_pw, '') !~ '^[0-9]{4}$' then return sj_private.err('pw', '비밀번호는 숫자 4자리예요.'); end if;
