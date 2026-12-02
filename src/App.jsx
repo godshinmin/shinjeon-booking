@@ -872,6 +872,18 @@ function dotLevels(ds, today, cur) {
   flush(true);
   return out;
 }
+// 주간 순위의 요일 칸: 2주차부터 '이번 주'가 아니라 '최근 7일(오늘 포함)'로 칸이 하루씩 밀려요 (지난 주 무지개 칸을 지우지 않음)
+const weekRows = d => {
+  const base = rankRows(byDays(d.ranking), p => `${p.days}`);
+  const rec = d.recent || [];
+  const roll = rec.length > 0 && d.week === d.cur_week && d.cur_week >= 2 && d.today >= d.week_start && d.today <= d.week_end;
+  if (!roll) return { rows: base, start: d.week_start, roll: false };
+  const from = addDays(d.today, -6); const recMap = {}; rec.forEach(r => { recMap[r.name] = r.ds || []; });
+  const rows = base.map(p => ({ ...p, ds: recMap[p.name] || p.ds || [] }));
+  const have = new Set(rows.map(p => p.name));
+  const extra = rec.filter(r => !have.has(r.name) && (r.ds || []).some(x => x >= from)).map(r => ({ name: r.name, days: 0, minutes: 0, posts: 0, ds: r.ds || [], rank: 99, extra: true })).sort((a, b) => b.ds.length - a.ds.length);
+  return { rows: [...rows, ...extra], start: from, roll: true };
+};
 const dotStyle = (idx) => ({ background: RAINBOW[(idx - 1) % 7], color: ((idx - 1) % 7) === 2 ? "#5B4B00" : "#fff" });
 function Combo({ streaks, name, dark }) {
   const n = streaks && streaks[name] ? streaks[name].cur || 0 : 0;
@@ -1392,7 +1404,7 @@ function GuestView({ onExit }) {
     if (!chal) return <div style={{ textAlign: "center", padding: 40, color: C.mid }}>{fail || "⏳ 불러오는 중…"}</div>;
     if (!chal.configured) return <div style={{ ...card, textAlign: "center", color: C.mid }}>✍️ 작도 챌린지가 곧 시작돼요!</div>;
     const goal = chal.cfg.goal;
-    const wk = rankRows(byDays(chal.ranking), p => `${p.days}`);
+    const wkI = weekRows(chal); const wk = wkI.rows;
     const tt = rankRows(byDays(chal.total), p => `${p.days}`);
     return (
       <div>
@@ -1418,14 +1430,14 @@ function GuestView({ onExit }) {
         {view === "streak" ? <StreakBoard streaks={chal.streaks} mask /> : (view === "week" ? wk : tt).map(p => (
           <div key={p.name} style={{ ...card, padding: 12, marginBottom: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ width: 36, textAlign: "center", fontSize: p.rank <= 3 ? 22 : 14, fontWeight: 900, color: C.navy }}>{medal(p.rank)}</div>
+              <div style={{ width: 36, textAlign: "center", fontSize: p.rank <= 3 ? 22 : 14, fontWeight: 900, color: C.navy }}>{p.extra ? "–" : medal(p.rank)}</div>
               <div style={{ flex: 1 }}><div style={{ fontWeight: 800, color: C.navy, fontSize: 15 }}>{maskName(p.name)}<Combo streaks={chal.streaks} name={p.name} /></div>
                 <div style={{ fontSize: 11, color: C.mid }}>{view === "week" ? `이번 주 ${p.days}일 인증` : `총 ${p.days}일 인증`}</div></div>
             </div>
             {view === "week" && (
               <div style={{ display: "flex", gap: 4, marginTop: 8 }}>
                 {[0, 1, 2, 3, 4, 5, 6].map(i => {
-                  const d = addDays(chal.week_start, i); const inRange = d <= chal.week_end; const on = (p.ds || []).includes(d); const lv = dotLevels(p.ds, chal.today, (chal.streaks && chal.streaks[p.name] && chal.streaks[p.name].cur) || 0)[d] || 1;
+                  const d = addDays(wkI.start, i); const inRange = wkI.roll ? d >= chal.cfg.start : d <= chal.week_end; const on = (p.ds || []).includes(d); const lv = dotLevels(p.ds, chal.today, (chal.streaks && chal.streaks[p.name] && chal.streaks[p.name].cur) || 0)[d] || 1;
                   return (
                     <div key={i} style={{ flex: 1, textAlign: "center", opacity: inRange ? 1 : 0.25 }}>
                       <div style={{ height: 18, borderRadius: 5, ...(on ? dotStyle(lv) : { background: C.bg }), border: `1px solid ${on ? "transparent" : C.border}`, fontSize: 11, lineHeight: "18px", fontWeight: 900 }}>{on ? (lv > 7 ? `×${Math.ceil(lv / 7)}` : "✓") : ""}</div>
@@ -1950,7 +1962,7 @@ function ChallengeTab({ admin }) {
     if (!data) return null;
     if (!data.configured) return <div style={{ textAlign: "center", padding: "36px 10px", color: C.mid, fontSize: 14, lineHeight: 1.8 }}>✍️ 작도 챌린지가 곧 시작돼요!<br />시작하면 이곳에서 인증 사진을 올리고<br />주간 순위를 확인할 수 있어요.</div>;
     const past = data.today > data.week_end;
-    const wk = rankRows(byDays(data.ranking), p => `${p.days}`);
+    const wkI = weekRows(data); const wk = wkI.rows;
     const tt = rankRows(byDays(data.total), p => `${p.days}`);
     const goal = cfg.goal || 5;
     const mine = wk.find(p => p.name === me);
@@ -1985,13 +1997,14 @@ function ChallengeTab({ admin }) {
           </div>
         )}
 
+        {view === "week" && wkI.roll && <div style={{ fontSize: 11, color: C.mid, margin: "-4px 0 10px", textAlign: "center" }}>🌈 칸은 <b>최근 7일(오늘까지)</b>이에요. 하루가 지나면 한 칸씩 밀려요</div>}
         {view === "week" && wk.length === 0 && <div style={{ textAlign: "center", padding: 30, color: C.mid, fontSize: 13 }}>이 주에는 아직 인증이 없어요. 첫 번째 인증을 올려보세요! 💪</div>}
         {view === "week" && wk.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {wk.map(p => (
               <div key={p.name} style={{ background: C.card, border: `1px solid ${p.rank <= 3 ? C.accent : C.border}`, borderRadius: 13, padding: "11px 14px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <div style={{ width: 40, fontSize: p.rank <= 3 ? 24 : 15, fontWeight: 900, color: C.navy, textAlign: "center" }}>{medal(p.rank)}</div>
+                  <div style={{ width: 40, fontSize: p.rank <= 3 ? 24 : 15, fontWeight: 900, color: C.navy, textAlign: "center" }}>{p.extra ? "–" : medal(p.rank)}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 800, color: C.navy, fontSize: 15 }}>{p.name}<Combo streaks={data.streaks} name={p.name} /></div>
                     <div style={{ fontSize: 11, color: C.mid }}>이번 주 {p.days}일 인증</div>
@@ -2000,7 +2013,7 @@ function ChallengeTab({ admin }) {
                 </div>
                 <div style={{ display: "flex", gap: 4, marginTop: 8 }}>
                   {[0, 1, 2, 3, 4, 5, 6].map(i => {
-                    const d = addDays(data.week_start, i); const inRange = d <= data.week_end; const on = (p.ds || []).includes(d); const wd = DAY[new Date(d + "T12:00:00").getDay()]; const lv = dotLevels(p.ds, data.today, (data.streaks && data.streaks[p.name] && data.streaks[p.name].cur) || 0)[d] || 1;
+                    const d = addDays(wkI.start, i); const inRange = wkI.roll ? d >= data.cfg.start : d <= data.week_end; const on = (p.ds || []).includes(d); const wd = DAY[new Date(d + "T12:00:00").getDay()]; const lv = dotLevels(p.ds, data.today, (data.streaks && data.streaks[p.name] && data.streaks[p.name].cur) || 0)[d] || 1;
                     return (
                       <div key={i} style={{ flex: 1, textAlign: "center", opacity: inRange ? 1 : 0.25 }}>
                         <div style={{ height: 18, borderRadius: 5, ...(on ? dotStyle(lv) : { background: C.bg }), border: `1px solid ${on ? "transparent" : C.border}`, fontSize: 11, lineHeight: "18px", fontWeight: 900 }}>{on ? (lv > 7 ? `×${Math.ceil(lv / 7)}` : "✓") : ""}</div>
