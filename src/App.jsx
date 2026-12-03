@@ -297,10 +297,10 @@ const buildRanking = (rows, todayStr, nowStr) => {
 };
 
 // 많을 때를 대비해 나눠서 모두 가져옴
-const fetchRankRows = async (from, to) => {
+const fetchRankRows = async (from, to, quiet = false) => {
   const PAGE = 5000, all = [];
   for (let page = 0; page < 20; page++) {
-    const r = await rpc("sj_rank_rows", { p_entry: AUTH.entry, p_from: from, p_to: to, p_off: page * PAGE, p_lim: PAGE });
+    const r = await rpc("sj_rank_rows", { p_entry: AUTH.entry, p_from: from, p_to: to, p_off: page * PAGE, p_lim: PAGE }, quiet);
     if (!r.ok || !Array.isArray(r.data.rows)) return null;
     for (const a of r.data.rows) all.push({ user_name: a[0], user_class: a[1], date: a[2], start_time: a[3], end_time: a[4] });
     if (r.data.rows.length < PAGE) break;
@@ -983,7 +983,7 @@ function TeacherBoard({ data }) {
   const [info, reload] = useTeacherInfo(); const [mode, setMode] = useState("chal"); const [study, setStudy] = useState(null);
   useEffect(() => { // 최근 7일 자습실 이용 시간 (자습실 입장 코드가 아니면 못 불러와서 그때는 작도만 보여줘요)
     let dead = false;
-    (async () => { const rows = await fetchRankRows(addDays(today(), -6), today()); if (!dead) setStudy(rows === null ? false : buildRanking(rows, today(), nowHM())); })();
+    (async () => { const rows = await fetchRankRows(addDays(today(), -6), today(), true); if (!dead) setStudy(rows === null ? false : buildRanking(rows, today(), nowHM())); })();
     return () => { dead = true; };
   }, []);
   if (info === null) return <div style={{ textAlign: "center", padding: 30, color: C.mid }}>⏳ 불러오는 중…</div>;
