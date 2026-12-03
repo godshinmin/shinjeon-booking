@@ -2848,10 +2848,18 @@ function AppMain() {
 
       <div style={{ background: C.card, borderBottom: `1px solid ${C.border}`, position: "sticky", top: (notice ? 38 : 0) + 54, zIndex: 99 }}>
         <div style={{ display: "flex" }}>
-          {(role === "chal" ? [["chal", "✍️ 작도 챌린지"]] : [["chal", "✍️ 작도 챌린지"], ["book", "📅 자습실 예약"], ["mine", "🗒 내 예약"], ...(admin || cfg.showRanking ? [["rank", "🏆 자습실 랭킹"]] : []), ["admin", admin ? "⚙️ 관리" : "🔒 관리"]]).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} style={{ flex: 1, padding: "13px 2px", border: "none", background: "none", cursor: "pointer", fontWeight: tab === k ? 800 : 400, fontSize: 12, color: tab === k ? C.blue : C.light, borderBottom: `2.5px solid ${tab === k ? C.blue : "transparent"}` }}>{l}</button>
-          ))}
+          {(role === "chal" ? [["chal", "✍️ 작도 챌린지"]] : [["chal", "✍️ 작도 챌린지"], ["book", "📅 자습실 예약"]]).map(([k, l]) => {
+            const on = k === "chal" ? tab === "chal" : tab !== "chal";
+            return <button key={k} onClick={() => { if (k === "chal") setTab("chal"); else if (tab === "chal") setTab("book"); }} style={{ flex: 1, padding: "15px 4px", border: "none", background: "none", cursor: "pointer", fontWeight: on ? 900 : 500, fontSize: 15, color: on ? C.blue : C.light, borderBottom: `3px solid ${on ? C.blue : "transparent"}` }}>{l}</button>;
+          })}
         </div>
+        {role !== "chal" && tab !== "chal" && (
+          <div style={{ display: "flex", gap: 6, padding: "8px 10px", background: C.bg, borderTop: `1px solid ${C.border}` }}>
+            {[["book", "📅 예약"], ["mine", "🗒 내 예약"], ...(admin || cfg.showRanking ? [["rank", "🏆 랭킹"]] : []), ["admin", admin ? "⚙️ 관리" : "🔒 관리"]].map(([k, l]) => (
+              <button key={k} onClick={() => setTab(k)} style={{ flex: 1, padding: "8px 2px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 12, border: `1.5px solid ${tab === k ? C.blue : C.border}`, background: tab === k ? C.blue : C.card, color: tab === k ? "#fff" : C.mid }}>{l}</button>
+            ))}
+          </div>
+        )}
       </div>
 
       <main style={{ padding: "16px 14px 40px" }}>
