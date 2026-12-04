@@ -1550,8 +1550,14 @@ function KakaoCopy({ data, t }) {
 }
 
 function EntryRank() {
-  const [d, setD] = useState(null);
+  const [d, setD] = useState(null); const [tr, setTr] = useState(null);
   const todayN = useTodayN();
+  useEffect(() => { // 반별 순위(선생님 이름·순위만). 서버 준비 전이면 조용히 숨겨요
+    let dead = false;
+    const go = async () => { const r = await rpc("sj_public_teacher_rank", {}, true); if (!dead && r.ok && r.data && r.data.ok) setTr(r.data); };
+    go(); const t = setInterval(() => { if (document.visibilityState !== "hidden") go(); }, 120000);
+    return () => { dead = true; clearInterval(t); };
+  }, []);
   useEffect(() => {
     let dead = false;
     const go = async () => { let r = await rpc("sj_public_board", { p_entry: AUTH.entry || null }, true); if (r.missing) r = await rpc("sj_public_board", {}, true); if (!dead && r.ok && r.data.ok) setD(r.data); };
@@ -1597,6 +1603,22 @@ function EntryRank() {
           );
         })()}
       </>)}
+      {tr && ((tr.chal || []).length > 0 || (tr.study_show !== false && (tr.study || []).length > 0)) && <div style={box}>
+        <div style={{ color: "#fff", fontSize: 14, fontWeight: 800 }}>👩‍🏫 반별 대항전 순위</div>
+        <div style={{ color: "#a0b0cc", fontSize: 11, margin: "3px 0 10px" }}>반 전체 기록을 인원으로 나눈 1인 평균 순이에요</div>
+        <div style={{ display: "flex", gap: 10 }}>
+          {[["✍️ 작도", tr.chal || []], ...(tr.study_show !== false ? [["📚 자습실(7일)", tr.study || []]] : [])].map(([l, rows]) => (
+            <div key={l} style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ color: C.accent, fontSize: 12, fontWeight: 800, marginBottom: 2 }}>{l}</div>
+              {rows.length === 0 && <div style={{ color: "#a0b0cc", fontSize: 12, padding: "7px 0" }}>아직 없어요</div>}
+              {rows.map(x => <div key={x.t} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 0", borderTop: "1px solid #ffffff14" }}>
+                <div style={{ width: 30, fontSize: x.rank <= 3 ? 18 : 12, fontWeight: 900, color: "#fff", textAlign: "center" }}>{medal(x.rank)}</div>
+                <div style={{ flex: 1, color: "#fff", fontWeight: 700, fontSize: 13, minWidth: 0 }}>{x.t}</div>
+              </div>)}
+            </div>
+          ))}
+        </div>
+      </div>}
       {d.study_show !== false && <div style={box}>
         <div style={{ color: "#fff", fontSize: 14, fontWeight: 800 }}>📚 최근 7일 자습실 이용 순위</div>
         <div style={{ color: "#a0b0cc", fontSize: 11, margin: "3px 0 10px" }}>{fmt(d.week_start)} ~ {fmt(d.week_end)} · 이용을 마친 시간 · 🏆 자습실 랭킹과 같은 기준</div>
