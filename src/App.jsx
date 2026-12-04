@@ -744,6 +744,7 @@ function RankingTab({ since }) {
   const [rows, setRows] = useState(null);
   const [fail, setFail] = useState(false);
   const [me, setMe] = useState("");
+  const [rview, setRview] = useState("person");
   const reqId = useRef(0);
 
   const load = useCallback(async () => {
@@ -770,7 +771,10 @@ function RankingTab({ since }) {
 
   return (
     <div>
-      <div style={{ fontSize: 17, fontWeight: 900, color: C.navy, marginBottom: 4 }}>🏆 자습실 랭킹</div>
+      <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
+        {[["person", "🏆 개인 랭킹"], ["teacher", "👩‍🏫 반별 대항전"]].map(([k, l]) => <button key={k} onClick={() => setRview(k)} style={{ flex: 1, padding: "10px 4px", borderRadius: 10, cursor: "pointer", fontWeight: 900, fontSize: 13, border: `1.5px solid ${rview === k ? C.navy : C.border}`, background: rview === k ? C.navy : C.card, color: rview === k ? "#fff" : C.mid }}>{l}</button>)}
+      </div>
+      <div style={{ fontSize: 17, fontWeight: 900, color: C.navy, marginBottom: 4 }}>{rview === "teacher" ? "👩‍🏫 반별 자습실 대항전" : "🏆 자습실 랭킹"}</div>
       <div style={{ fontSize: 11, color: C.light, marginBottom: 12 }}>예약해서 이용을 마친 시간 기준이에요 (출석 체크가 아니라 예약 기준){since && ` · ${fmt(since)}부터 집계`}</div>
       <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
         {[["week", "최근 7일"], ["month", "이번 달"], ["all", "전체"]].map(([k, l]) => (
@@ -778,10 +782,12 @@ function RankingTab({ since }) {
             border: `1.5px solid ${period === k ? C.blue : C.border}`, background: period === k ? C.blue : C.card, color: period === k ? "#fff" : C.mid }}>{l}</button>
         ))}
       </div>
-      {fail && <div style={{ background: "#FFF1F0", color: C.err, borderRadius: 10, padding: 12, fontSize: 12, marginBottom: 12 }}>랭킹을 불러오지 못했어요. <button onClick={load} style={{ border: "none", background: "none", color: C.err, fontWeight: 800, textDecoration: "underline", cursor: "pointer" }}>다시 시도</button></div>}
-      {rows === null && !fail && <div style={{ textAlign: "center", padding: 40, color: C.mid }}>⏳ 불러오는 중…</div>}
-      {rows && rows.length === 0 && <div style={{ textAlign: "center", padding: 40, color: C.mid }}>아직 기록이 없어요. 첫 번째 공부왕이 되어보세요! 📚</div>}
-      {top.length > 0 && (
+      {rview === "teacher" && !fail && <TeacherBoard only="study" studyRows={rows} periodLabel={periodLabel} />}
+      {rview === "teacher" && fail && <div style={{ background: "#FFF1F0", color: C.err, borderRadius: 10, padding: 12, fontSize: 12 }}>불러오지 못했어요. <button onClick={load} style={{ border: "none", background: "none", color: C.blue, fontWeight: 800, cursor: "pointer" }}>다시 시도</button></div>}
+      {rview === "person" && fail && <div style={{ background: "#FFF1F0", color: C.err, borderRadius: 10, padding: 12, fontSize: 12, marginBottom: 12 }}>랭킹을 불러오지 못했어요. <button onClick={load} style={{ border: "none", background: "none", color: C.err, fontWeight: 800, textDecoration: "underline", cursor: "pointer" }}>다시 시도</button></div>}
+      {rview === "person" && rows === null && !fail && <div style={{ textAlign: "center", padding: 40, color: C.mid }}>⏳ 불러오는 중…</div>}
+      {rview === "person" && rows && rows.length === 0 && <div style={{ textAlign: "center", padding: 40, color: C.mid }}>아직 기록이 없어요. 첫 번째 공부왕이 되어보세요! 📚</div>}
+      {rview === "person" && top.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {top.map(p => (
             <div key={p.key} style={{ background: C.card, border: `1px solid ${p.rank <= 3 ? C.accent : C.border}`, borderRadius: 13, padding: "12px 14px" }}>
@@ -801,7 +807,7 @@ function RankingTab({ since }) {
           ))}
         </div>
       )}
-      {rows && rows.length > 0 && (
+      {rview === "person" && rows && rows.length > 0 && (
         <div style={{ marginTop: 18, background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 14 }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: C.mid, marginBottom: 8 }}>내 순위 찾기</div>
           <input value={me} onChange={e => setMe(e.target.value)} placeholder="이름 입력" style={{ width: "100%", padding: "10px 12px", borderRadius: 9, border: `1.5px solid ${C.border}`, fontSize: 14, boxSizing: "border-box" }} />
@@ -979,13 +985,16 @@ function TeacherBanner({ me, info, reload }) {
     </div>
   );
 }
-function TeacherBoard({ data }) {
-  const [info, reload] = useTeacherInfo(); const [mode, setMode] = useState("chal"); const [study, setStudy] = useState(null);
-  useEffect(() => { // 최근 7일 자습실 이용 시간 (자습실 입장 코드가 아니면 못 불러와서 그때는 작도만 보여줘요)
+function TeacherBoard({ data, only, studyRows, periodLabel }) {
+  data = data || {};
+  const [info, reload] = useTeacherInfo(); const [mode0, setMode] = useState("chal"); const [study0, setStudy] = useState(null);
+  const mode = only || mode0; const study = only ? studyRows : study0;
+  useEffect(() => {
+    if (only) return; // 최근 7일 자습실 이용 시간 (자습실 입장 코드가 아니면 못 불러와서 그때는 작도만 보여줘요)
     let dead = false;
     (async () => { const rows = await fetchRankRows(addDays(today(), -6), today(), true); if (!dead) setStudy(rows === null ? false : buildRanking(rows, today(), nowHM())); })();
     return () => { dead = true; };
-  }, []);
+  }, [only]);
   if (info === null) return <div style={{ textAlign: "center", padding: 30, color: C.mid }}>⏳ 불러오는 중…</div>;
   if (info === false) return <div style={{ textAlign: "center", padding: 30, color: C.mid, fontSize: 13 }}>선생님별 대항전을 준비 중이에요 🛠</div>;
   const daysOf = {}; (data.total || []).forEach(p => { daysOf[normName(p.name)] = p.days || 0; });
@@ -1004,10 +1013,10 @@ function TeacherBoard({ data }) {
   const extra = TEACHER_EXTRA.map(e => [e, names.filter(n => info.map[n] === e).length]).filter(x => x[1] > 0);
   return (
     <div>
-      <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+      {!only && <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
         {[["chal", "✍️ 작도 (인증일)"], ["study", "📚 자습실 (최근 7일)"]].map(([k, l]) => <button key={k} onClick={() => setMode(k)} style={{ flex: 1, padding: "10px 4px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 12, border: `1.5px solid ${mode === k ? C.blue : C.border}`, background: mode === k ? C.blue : C.card, color: mode === k ? "#fff" : C.mid }}>{l}</button>)}
-      </div>
-      <div style={{ fontSize: 11, color: C.light, marginBottom: 10, lineHeight: 1.6 }}>{mode === "chal" ? "반 전체가 인증한 날의 합계를 인원으로 나눈 1인 평균 순이에요. 인원이 많은 반이 유리하지 않아요!" : "최근 7일 동안 이용을 마친 자습실 시간의 1인 평균 순이에요. 이름이 작도 챌린지와 같아야 반영돼요."}</div>
+      </div>}
+      <div style={{ fontSize: 11, color: C.light, marginBottom: 10, lineHeight: 1.6 }}>{mode === "chal" ? "반 전체가 인증한 날의 합계를 인원으로 나눈 1인 평균 순이에요. 인원이 많은 반이 유리하지 않아요!" : `${periodLabel || "최근 7일"} 동안 이용을 마친 자습실 시간의 1인 평균 순이에요. 선생님은 작도 챌린지 인증 때 고른 반이 적용돼요.`}</div>
       {mode === "study" && study === null && <div style={{ textAlign: "center", padding: 24, color: C.mid }}>⏳ 불러오는 중…</div>}
       {mode === "study" && study === false && <div style={{ background: C.bg, borderRadius: 12, padding: 14, fontSize: 12, color: C.mid }}>자습실 입장 코드로 들어와야 자습실 순위를 볼 수 있어요.</div>}
       {!(mode === "study" && (study === null || study === false)) && (rows.length === 0
