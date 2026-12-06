@@ -1630,9 +1630,9 @@ function EntryRank() {
 }
 
 // 도면 갤러리: "전체 도면"(모든 주·모든 사람, 이름으로 걸러보기) / "내 작도"(내 이름으로 모아보기). 45장씩 더 보기
-function Gallery({ names, onOpen, reloadKey, mineMode }) {
+function Gallery({ names, onOpen, reloadKey, mineMode, fixedWho }) {
   const saved = (() => { try { return normName(localStorage.getItem("sj_last_name") || ""); } catch { return ""; } })();
-  const [who, setWho] = useState(mineMode ? saved : ""); const [me, setMe] = useState(saved);
+  const [who, setWho] = useState(fixedWho || (mineMode ? saved : "")); const [me, setMe] = useState(saved);
   const [items, setItems] = useState([]); const [total, setTotal] = useState(0);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [thumbs, setThumbs] = useState({}); const seq = useRef(0);
   const fetchPage = useCallback(async (off, reset) => {
@@ -1663,7 +1663,7 @@ function Gallery({ names, onOpen, reloadKey, mineMode }) {
   const box = { background: C.card, border: `1px solid ${C.border}`, borderRadius: 13, padding: 12, marginBottom: 12 };
   return (
     <div>
-      <div style={box}>
+      {!fixedWho && <div style={box}>
         {mineMode ? (
           <div style={{ display: "flex", gap: 8 }}>
             <input value={me} onChange={e => setMe(e.target.value)} onKeyDown={e => { if (e.key === "Enter") find(); }} placeholder="내 이름" style={{ ...inputStyle, flex: 1 }} />
@@ -1678,7 +1678,8 @@ function Gallery({ names, onOpen, reloadKey, mineMode }) {
         <div style={{ fontSize: 12, color: C.mid, marginTop: 10, fontWeight: 700 }}>
           {mineMode ? (who ? `${who} 님의 인증 ${total}장` : "이름을 입력하고 조회를 눌러주세요") : `${who ? `${who} 님` : "전체"} · 인증 ${total}장`}
         </div>
-      </div>
+      </div>}
+      {fixedWho && <div style={{ fontSize: 12, color: C.mid, marginBottom: 10, fontWeight: 700 }}>인증 {total}장</div>}
       {err && <div style={{ fontSize: 12, color: C.err, marginBottom: 8 }}>{err}</div>}
       {!busy && items.length === 0 && !err && (!mineMode || who) && <div style={{ textAlign: "center", padding: 30, color: C.mid, fontSize: 13 }}>아직 올라온 도면이 없어요</div>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
@@ -1931,7 +1932,7 @@ function PlaquePopup({ items, onGo, onClose }) {
 function ChallengeTab({ admin }) {
   const todayN = useTodayN();
   const [data, setData] = useState(null); const [fail, setFail] = useState(""); const [week, setWeek] = useState(null);
-  const [view, setView] = useState("week"); const [posting, setPosting] = useState(false); const [open, setOpen] = useState(null);
+  const [view, setView] = useState("week"); const [posting, setPosting] = useState(false); const [open, setOpen] = useState(null); const [person, setPerson] = useState(null);
   const [thumbs, setThumbs] = useState({}); const reqId = useRef(0);
   const me = (() => { try { return normName(localStorage.getItem("sj_last_name") || ""); } catch { return ""; } })();
   const [popup, setPopup] = useState(null);
@@ -2037,7 +2038,7 @@ function ChallengeTab({ admin }) {
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <div style={{ width: 40, fontSize: p.rank <= 3 ? 24 : 15, fontWeight: 900, color: C.navy, textAlign: "center" }}>{p.extra ? "–" : medal(p.rank)}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 800, color: C.navy, fontSize: 15 }}>{p.name}<Combo streaks={data.streaks} name={p.name} /></div>
+                    <div onClick={() => setPerson(p.name)} style={{ fontWeight: 800, color: C.navy, fontSize: 15, cursor: "pointer" }}>{p.name}<Combo streaks={data.streaks} name={p.name} /> <span style={{ fontSize: 11, fontWeight: 700, color: C.blue }}>📷 도면 ›</span></div>
                     <div style={{ fontSize: 11, color: C.mid }}>이번 주 {p.days}일 인증</div>
                   </div>
                   <Tag c={p.days >= goal ? C.ok : past ? C.err : C.warn}>{p.days >= goal ? `주${goal}일 달성` : past ? "미달" : `${goal - p.days}일 더`}</Tag>
@@ -2067,7 +2068,7 @@ function ChallengeTab({ admin }) {
               <div key={p.name} style={{ background: C.card, border: `1px solid ${p.rank <= 3 ? C.accent : C.border}`, borderRadius: 13, padding: "11px 14px", display: "flex", alignItems: "center", gap: 10 }}>
                 <div style={{ width: 40, fontSize: p.rank <= 3 ? 24 : 15, fontWeight: 900, color: C.navy, textAlign: "center" }}>{medal(p.rank)}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 800, color: C.navy, fontSize: 15 }}>{p.name}<Combo streaks={data.streaks} name={p.name} /></div>
+                  <div onClick={() => setPerson(p.name)} style={{ fontWeight: 800, color: C.navy, fontSize: 15, cursor: "pointer" }}>{p.name}<Combo streaks={data.streaks} name={p.name} /> <span style={{ fontSize: 11, fontWeight: 700, color: C.blue }}>📷 도면 ›</span></div>
                   <div style={{ fontSize: 11, color: C.mid }}>총 {p.days}일 인증{data.streaks && data.streaks[p.name] && data.streaks[p.name].best >= 3 ? ` · 최고 ${data.streaks[p.name].best}일 연속` : ""}</div>
                 </div>
                 <Tag c={C.ok}>{p.weeks_ok}주 달성</Tag>
@@ -2103,6 +2104,15 @@ function ChallengeTab({ admin }) {
       {body}
       {popup && !posting && <PlaquePopup items={popup} onGo={goPopup} onClose={closePopup} />}
       {posting && <ChalPostSheet title={cfg ? cfg.name : ""} onClose={() => setPosting(false)} onDone={() => { setPosting(false); setWeek(null); load(); }} />}
+      {person && <div style={{ position: "fixed", inset: 0, zIndex: 300, background: C.bg, overflowY: "auto" }}>
+        <div style={{ maxWidth: 520, margin: "0 auto", padding: "14px 14px 40px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+            <div style={{ fontSize: 17, fontWeight: 900, color: C.navy }}>📷 {person} 님의 도면</div>
+            <button onClick={() => setPerson(null)} style={{ background: C.navy, color: "#fff", border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 800, cursor: "pointer", fontSize: 13 }}>닫기 ✕</button>
+          </div>
+          <Gallery key={person} fixedWho={person} names={[person]} onOpen={setOpen} reloadKey={0} />
+        </div>
+      </div>}
       {open && <ChalPhotoSheet post={open} admin={admin} onClose={() => setOpen(null)} onDeleted={() => { setOpen(null); load(); }} />}
     </div>
   );
